@@ -471,10 +471,15 @@ void main() {
           name: 'stream.zip',
           openStream: () => Stream.value(utf8.encode('123456')),
         );
+        // The cap is only hit mid-upload (unknown size), so progress
+        // events legitimately precede the error; assert the terminal
+        // error and its 413 instead of an error-first stream.
         await expectLater(
-          makeClient(sender).send(
-              host: '127.0.0.1', port: server.port, sources: [source]),
-          emitsError(isA<TransferException>()),
+          makeClient(sender)
+              .send(host: '127.0.0.1', port: server.port, sources: [source])
+              .last,
+          throwsA(isA<TransferException>()
+              .having((e) => e.statusCode, 'statusCode', 413)),
         );
         expect(inbox.listSync(), isEmpty);
       } finally {

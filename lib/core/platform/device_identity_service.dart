@@ -334,7 +334,7 @@ HttpClient pinnedHttpClient(String expectedFingerprintSha256) {
 Future<WebSocket> connectPinnedWebSocket(
   Uri wssUri,
   String expectedFingerprintSha256,
-) {
+) async {
   if (wssUri.scheme != 'wss') {
     throw ArgumentError.value(
       wssUri,

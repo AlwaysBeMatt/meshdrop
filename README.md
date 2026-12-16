@@ -51,7 +51,7 @@ bila applicationId final berbeda.
 
 ## Build Windows lewat GitHub Actions (tanpa Visual Studio lokal)
 
-Paket v0.2.4 membawa `.github/workflows/windows.yml`. Push isi paket
+Paket v0.2.5 membawa `.github/workflows/windows.yml`. Push isi paket
 ini ke repo GitHub (private boleh), lalu buka tab **Actions** — workflow
 **Windows build** jalan otomatis saat push, atau jalankan manual lewat
 **Run workflow**. Workflow itu men-generate scaffold `windows/` di

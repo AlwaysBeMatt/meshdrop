@@ -293,7 +293,14 @@ class PeerAuthenticator {
   final int maxOutstandingChallenges;
   final DateTime Function() _clock;
   final Random _random = Random.secure();
-  final Map<String, _Challenge> _challenges = {};
+  // Multiple outstanding challenges per fingerprint: parallel sends
+  // from the same device each handshake first, and a single-slot map
+  // let the second handshake overwrite (and silently invalidate) the
+  // first session's nonce -> 'identity proof failed' for a legit peer.
+  final Map<String, List<_Challenge>> _challenges = {};
+
+  /// Cap per fingerprint so one peer cannot flood the challenge store.
+  static const int maxChallengesPerFingerprint = 8;
 
   /// Returns a fresh nonce for [senderFingerprint], or null when the
   /// fingerprint is malformed or the outstanding cap is reached.
@@ -301,13 +308,16 @@ class PeerAuthenticator {
     final fp = normalizeFingerprint(senderFingerprint);
     if (fp == null) return null;
     _prune();
-    if (!_challenges.containsKey(fp) &&
-        _challenges.length >= maxOutstandingChallenges) {
+    final outstanding = _challenges.putIfAbsent(fp, () => []);
+    final total =
+        _challenges.values.fold(0, (sum, list) => sum + list.length);
+    if (outstanding.length >= maxChallengesPerFingerprint ||
+        total >= maxOutstandingChallenges) {
       return null;
     }
     final nonce =
         base64Url.encode(List<int>.generate(32, (_) => _random.nextInt(256)));
-    _challenges[fp] = _Challenge(nonce, _clock().add(challengeTtl));
+    outstanding.add(_Challenge(nonce, _clock().add(challengeTtl)));
     return nonce;
   }
 
@@ -329,10 +339,18 @@ class PeerAuthenticator {
     final fp = normalizeFingerprint(claimedFingerprint);
     if (fp == null) return null;
     _prune();
-    final challenge = _challenges.remove(fp); // single-use, win or lose
-    if (challenge == null || challenge.nonceBase64 != nonceBase64) {
+    // Consume only the matching nonce (single-use, win or lose). A
+    // wrong/unknown nonce must not burn a legitimate parallel
+    // session's challenge, so non-matching entries stay outstanding
+    // until they expire.
+    final outstanding = _challenges[fp];
+    final index =
+        outstanding?.indexWhere((c) => c.nonceBase64 == nonceBase64) ?? -1;
+    if (outstanding == null || index < 0) {
       return null;
     }
+    outstanding.removeAt(index);
+    if (outstanding.isEmpty) _challenges.remove(fp);
     if (!constantTimeEquals(
         fingerprintOfCertificate(certificateDerBytes), fp)) {
       return null;
@@ -371,7 +389,10 @@ class PeerAuthenticator {
 
   void _prune() {
     final now = _clock();
-    _challenges.removeWhere((_, c) => now.isAfter(c.expiresAt));
+    _challenges.removeWhere((_, list) {
+      list.removeWhere((c) => now.isAfter(c.expiresAt));
+      return list.isEmpty;
+    });
   }
 }
 

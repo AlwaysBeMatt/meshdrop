@@ -67,7 +67,18 @@ class ClipboardTrustGate {
     if (lookup == null || fingerprint == null || fingerprint.isEmpty) {
       return false;
     }
-    return lookup(normalizeFingerprint(fingerprint));
+    // Kontrak lookup disamakan di kedua sisi: daftar trusted boleh
+    // menyimpan bentuk kanonis (hasil normalisasi, mis. TrustedDeviceStore
+    // yang menormalisasi ulang di dalam) atau bentuk aslinya. Coba
+    // keduanya; tetap fail-closed — harus cocok salah satu persis,
+    // dan lookup yang melempar (fingerprint tak valid) berarti ditolak,
+    // bukan crash.
+    try {
+      if (lookup(normalizeFingerprint(fingerprint))) return true;
+      return lookup(fingerprint);
+    } catch (_) {
+      return false;
+    }
   }
 
   ClipboardGateDecision evaluate({

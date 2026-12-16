@@ -657,6 +657,7 @@ class LocalTransferServer {
     final rawName = request.headers['x-file-name'] ?? '';
     final session = _lookupSession(token);
     if (session == null) {
+      await _drainBounded(request);
       return _json(401, {'error': 'invalid or expired session token'});
     }
 
@@ -664,6 +665,7 @@ class LocalTransferServer {
     try {
       fileName = sanitizeFileName(Uri.decodeComponent(rawName));
     } on FormatException {
+      await _drainBounded(request);
       return _json(400, {'error': 'invalid X-File-Name header'});
     }
     // Upload must be signed by the identity that proved itself at
@@ -690,11 +692,13 @@ class LocalTransferServer {
       }
     }
     if (!signatureOk) {
+      await _drainBounded(request);
       return _json(401, {'error': 'upload identity signature failed'});
     }
 
     final manifest = session.remaining[fileName];
     if (manifest == null) {
+      await _drainBounded(request);
       return _json(409,
           {'error': 'file not in session manifest or already uploaded'});
     }
@@ -705,6 +709,7 @@ class LocalTransferServer {
     if (manifest.size >= 0 &&
         declaredLength != null &&
         declaredLength != manifest.size) {
+      await _drainBounded(request);
       return _json(400, {
         'error':
             'Content-Length $declaredLength != manifest size ${manifest.size}'
@@ -725,8 +730,10 @@ class LocalTransferServer {
     try {
       reserved = await _reserveTarget(fileName);
       final sink = reserved.partFile.openWrite();
+      final body = StreamIterator(request.read());
       try {
-        await for (final chunk in request.read()) {
+        while (await body.moveNext()) {
+          final chunk = body.current;
           // Count actual bytes before writing: a sender that streams
           // more than the manifest declared (chunked encoding has no
           // Content-Length to pre-check) is aborted mid-stream, the
@@ -752,6 +759,7 @@ class LocalTransferServer {
           _emit(session, TransferPhase.transferring, fileName, fileIndex,
               fileBytes, manifest.size, meter);
         }
+        await body.cancel();
         await sink.flush();
         await sink.close();
       } catch (e) {
@@ -759,6 +767,16 @@ class LocalTransferServer {
           await sink.close();
         } catch (_) {
           // Sink already broken; the .part cleanup below is what matters.
+        }
+        if (e is _UploadAborted) {
+          // Drain the rest of the body (bounded) before answering
+          // 413. Abandoning the request stream mid-upload makes the
+          // HTTP layer reset the socket while the client is still
+          // writing, so it sees 'connection closed before full header
+          // was received' instead of the 413 it needs to stop/retry.
+          await _drainIterator(body);
+        } else {
+          await body.cancel();
         }
         rethrow;
       }
@@ -1038,6 +1056,33 @@ class LocalTransferServer {
 
   String _randomId() =>
       base64Url.encode(List<int>.generate(16, (_) => _random.nextInt(256)));
+
+  /// Discard up to [maxDrainBytes] of an unread request body so the
+  /// error response reaches the client instead of a socket reset.
+  /// Bounded in bytes and time: an abusive sender streaming forever
+  /// just gets its connection closed after the bound, as before.
+  static const int maxDrainBytes = 16 * 1024 * 1024;
+
+  Future<void> _drainBounded(Request request) =>
+      _drainIterator(StreamIterator(request.read()));
+
+  Future<void> _drainIterator(StreamIterator<List<int>> body) async {
+    var drained = 0;
+    final deadline = DateTime.now().add(const Duration(seconds: 10));
+    try {
+      while (drained <= maxDrainBytes && DateTime.now().isBefore(deadline)) {
+        final hasNext = await body
+            .moveNext()
+            .timeout(const Duration(seconds: 5), onTimeout: () => false);
+        if (!hasNext) break;
+        drained += body.current.length;
+      }
+    } catch (_) {
+      // Client vanished mid-drain; the response simply goes nowhere.
+    } finally {
+      await body.cancel();
+    }
+  }
 
   Future<String?> _readBodyCapped(Request request, int cap) async {
     final chunks = <int>[];

@@ -224,6 +224,17 @@ class FileTransferClient {
     if (sources.isEmpty) {
       throw const TransferException('nothing to send');
     }
+    // Fail closed BEFORE the first progress event: a send that can
+    // never dial (no pin, no first-contact callback) must surface as
+    // an error, not as an 'offering' snapshot followed by an error.
+    // _newClient re-checks this per request as defense in depth.
+    if (!allowPlaintextForTests &&
+        expectedTlsFingerprint == null &&
+        onUnpinnedServerCertificate == null) {
+      throw const TransferException(
+          'refusing to connect without a pinned certificate '
+          'fingerprint or an explicit first-contact confirmation');
+    }
     final sizes = <int>[for (final s in sources) await s.size];
     final manifest = TransferOffer(
       fromId: selfId,
@@ -263,7 +274,10 @@ class FileTransferClient {
           error: error,
         );
 
-    yield snapshot(TransferPhase.offering, 0, 0);
+    // No progress yet: handshake + offer first, so a rejection
+    // (untrusted, 429 pending/cooldown, byte cap, identity mismatch)
+    // is an error-first stream instead of a misleading 'offering'
+    // snapshot for a transfer the receiver never accepted.
     // Handshake before any file data: single-use nonce from the
     // receiver, signature binding receiver + nonce + manifest hash.
     final handshake = await _postHandshake(
@@ -317,6 +331,7 @@ class FileTransferClient {
     final sessionId = result.sessionId!;
     final token = result.sessionToken!;
     final uploadNonce = result.uploadNonce!;
+    yield snapshot(TransferPhase.offering, 0, 0, sessionId: sessionId);
 
     for (var i = 0; i < sources.length; i++) {
       if (cancelToken?.isCancelled ?? false) {
