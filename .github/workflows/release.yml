@@ -1,0 +1,106 @@
+# Draf Roxy untuk review Raphael — MeshDrop release workflow
+# Letak akhir: .github/workflows/release.yml
+# Catatan integrasi: samakan langkah setup Flutter persis dengan CI yang sudah hijau
+# (versi/channel Flutter jangan diganti di workflow ini).
+
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+# Default paling sempit; izin tulis hanya di job release di bawah.
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release-windows:
+    runs-on: windows-latest
+    permissions:
+      contents: write # wajib untuk membuat GitHub Release + upload asset
+    steps:
+      - uses: actions/checkout@v4
+
+      # TODO integrasi: ganti/isi dengan setup Flutter yang sama seperti CI hijau.
+      # - uses: subosito/flutter-action@v2
+      #   with:
+      #     channel: stable
+      #     cache: true
+
+      - name: Cek tag cocok dengan versi pubspec
+        shell: pwsh
+        run: |
+          $tag = "${{ github.ref_name }}"          # contoh: v0.2.5 / v0.3.0-beta.1
+          $version = $tag -replace "^v", ""
+          # Pubspec hanya memuat versi dasar (mis. 0.3.0+1); sufiks prerelease
+          # pada tag (mis. -beta.1) tidak dibandingkan ke pubspec.
+          $baseVersion = ($version -split "-")[0]
+          $pubspec = Get-Content pubspec.yaml -Raw
+          if ($pubspec -notmatch "(?m)^version:\s*([0-9]+\.[0-9]+\.[0-9]+)") {
+            throw "Versi di pubspec.yaml tidak terbaca"
+          }
+          if ($Matches[1] -ne $baseVersion) {
+            throw "Tag $tag tidak cocok dengan pubspec $($Matches[1]) — rilis dibatalkan"
+          }
+          "VERSION=$version" | Out-File $env:GITHUB_ENV -Append
+
+      - name: Analyze + test (gerbang sebelum build)
+        run: |
+          flutter pub get
+          flutter analyze
+          flutter test
+
+      - name: Build Windows release
+        run: flutter build windows --release
+
+      - name: Kemas zip portable + checksum
+        shell: pwsh
+        run: |
+          $src = "build/windows/x64/runner/Release"
+          if (-not (Test-Path "$src/*.exe")) { throw "Exe hasil build tidak ditemukan di $src" }
+          $stage = "dist/MeshDrop-v$env:VERSION-windows-x64"
+          New-Item -ItemType Directory -Force $stage | Out-Null
+          # Salin SELURUH isi Release (exe + dll + folder data), bukan exe-nya saja.
+          Copy-Item "$src/*" $stage -Recurse
+          $zip = "dist/MeshDrop-v$env:VERSION-windows-x64.zip"
+          Compress-Archive -Path $stage -DestinationPath $zip
+          $hash = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLower()
+          # Format terkunci (keputusan Raphael/Rio): satu SHA256SUMS.txt,
+          # dibuat dari zip final yang benar-benar diupload.
+          "$hash  $(Split-Path $zip -Leaf)" | Out-File "dist/SHA256SUMS.txt" -Encoding ascii
+          Get-ChildItem dist
+
+      - name: Buat GitHub Release + upload asset
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: pwsh
+        run: |
+          $tag = "${{ github.ref_name }}"
+          $zipName = "MeshDrop-v$env:VERSION-windows-x64.zip"
+          # --notes ditempel di depan notes otomatis (--generate-notes):
+          # peringatan jujur portable/SmartScreen/checksum ada di titik download.
+          $notes = @"
+          ## Download (Windows)
+          1. Download ``$zipName`` di bawah, lalu extract SEMUA isinya ke folder baru.
+          2. Jalankan exe dari folder hasil extract. Ini zip portable, BUKAN installer —
+             jangan jalankan exe dari dalam zip dan jangan pindahkan exe-nya sendirian.
+          3. Kedua perangkat harus di Wi-Fi/LAN yang sama.
+
+          Exe belum ditandatangani, jadi Windows SmartScreen bisa menampilkan
+          "Windows protected your PC". Lanjutkan (More info -> Run anyway) hanya
+          kalau kamu download dari repo resmi ini dan checksum-nya cocok:
+          ``Get-FileHash .\$zipName -Algorithm SHA256`` harus sama dengan isi
+          baris zip-nya di ``SHA256SUMS.txt``. Jangan matikan Defender/SmartScreen.
+          "@
+          $args = @($tag, "dist/$zipName", "dist/SHA256SUMS.txt",
+                    "--title", "MeshDrop $tag", "--notes", $notes,
+                    "--generate-notes", "--verify-tag")
+          if ($tag -match "-") { $args += "--prerelease" }
+          # Sengaja tanpa --clobber: kalau Release tag ini sudah ada, workflow gagal
+          # terang-terangan, bukan menimpa asset yang mungkin sudah diunduh orang.
+          gh release create @args
