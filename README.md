@@ -7,6 +7,35 @@ lewat mDNS (`_lanmesh._tcp`) dengan fallback UDP broadcast/multicast
 port 53318, lalu transfer berjalan lewat server lokal (shelf) di port
 dinamis.
 
+## Download
+
+**[⬇ Download MeshDrop untuk Windows](../../releases/latest)**
+
+1. Klik tombol di atas, lalu pilih versi paling baru.
+2. Download file zip Windows-nya: `MeshDrop-v0.2.5-windows-x64.zip`
+   (nama versi mengikuti rilis terbaru).
+3. Klik kanan file zip → **Extract All…** → **Extract**. Jangan jalankan
+   langsung dari dalam zip.
+4. Buka folder hasil extract, lalu klik dua kali file `.exe` di dalamnya.
+   Jangan pindahkan exe-nya sendirian — file pendukung di folder itu
+   dibutuhkan aplikasi.
+5. Kalau Windows menampilkan peringatan biru "Windows protected your PC",
+   klik **More info** → **Run anyway** hanya kalau kamu download dari
+   halaman Release resmi repo ini. Peringatan itu muncul karena aplikasinya
+   belum ditandatangani secara digital. Buat memastikan file-nya utuh,
+   cocokkan checksum-nya: jalankan
+   `Get-FileHash .\MeshDrop-v0.2.5-windows-x64.zip -Algorithm SHA256`
+   di PowerShell, hasilnya harus sama dengan baris zip tersebut di file
+   `SHA256SUMS.txt` pada halaman Release.
+6. Ulangi langkah yang sama di komputer lain yang terhubung ke
+   Wi-Fi/jaringan yang sama — perangkat akan saling menemukan secara
+   otomatis, tanpa perlu login atau memasukkan alamat IP.
+
+MeshDrop tidak perlu diinstal: cukup extract dan jalankan. Untuk
+menghapusnya, tutup aplikasinya lalu hapus folder hasil extract.
+
+
+
 ## Cara pakai
 
 1. Jalankan aplikasi di dua perangkat di LAN yang sama.
