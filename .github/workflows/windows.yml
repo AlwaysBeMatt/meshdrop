@@ -1,0 +1,50 @@
+name: Windows build
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Show Flutter version
+        run: flutter --version
+
+      # Paket ini belum membawa folder platform windows/.
+      # Generate scaffold di folder sementara, lalu salin folder
+      # windows/-nya saja supaya lib/ dan pubspec.yaml tidak tertimpa.
+      - name: Generate Windows scaffold
+        shell: pwsh
+        run: |
+          $scaffold = Join-Path $env:RUNNER_TEMP "lan_file_drop_scaffold"
+          flutter create --platforms=windows --project-name lan_file_drop_mesh $scaffold
+          Copy-Item -Recurse (Join-Path $scaffold "windows") (Join-Path $PWD "windows")
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Analyze
+        run: flutter analyze
+
+      - name: Test
+        run: flutter test
+
+      - name: Build Windows release
+        run: flutter build windows --release
+
+      - name: Upload Windows build
+        uses: actions/upload-artifact@v4
+        with:
+          name: lan-file-drop-windows
+          path: build/windows/x64/runner/Release/
+          if-no-files-found: error
