@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math';
 import 'dart:typed_data';
 
@@ -63,6 +64,11 @@ class PairingSession {
   final bool isRepairing;
 
   int remainingMsAt(int nowMs) => expiresAtMs - nowMs;
+
+  /// Kapan PIN sesi ini hangus (Poin 3: masa berlaku 5 menit).
+  /// UI memakai ini untuk hitung mundur `04:59`, dst.
+  DateTime get pinExpiresAt =>
+      DateTime.fromMillisecondsSinceEpoch(expiresAtMs);
 }
 
 /// Pairing berbasis kode (keputusan final Matt, basis v0.1.2).
@@ -81,6 +87,13 @@ class PairingSession {
 /// - Hanya SATU sesi aktif; memulai sesi baru membatalkan yang lama,
 ///   supaya pengguna tidak mengonfirmasi perangkat yang salah.
 /// - Kode kedaluwarsa pendek (default 5 menit), sekali pakai.
+///   Lewat masa berlaku tanpa pairing selesai, kode lama hangus dan
+///   otomatis diganti kode baru untuk sesi yang sama (auto-reset
+///   Poin 3, [Timer] [_pinResetTimer]); sesi hanya berhenti bila
+///   pairing selesai, dibatalkan pengguna, atau jatah percobaan
+///   habis. Keputusan ini perlu review Roxy: sesi yang dibiarkan
+///   terbuka terus memperbarui kodenya tiap 5 menit, jadi UI wajib
+///   membatalkan sesi saat pop-up ditolak/ditutup.
 /// - Maksimal 5 percobaan salah, lalu sesi hangus (anti tebak kode
 ///   6 digit dari LAN) DAN fingerprint itu kena cooldown sebelum
 ///   boleh start lagi — siklus start→5×tebak tidak bisa diulang
@@ -95,10 +108,18 @@ class PairingService {
     this.codeTtl = const Duration(minutes: 5),
     this.maxAttempts = 5,
     this.restartCooldown = const Duration(minutes: 5),
+    this.onPinRegenerated,
     int Function()? nowMs,
     Random? random,
+    Timer Function(Duration, void Function())? timerFactory,
   })  : _nowMs = nowMs ?? (() => DateTime.now().millisecondsSinceEpoch),
-        _random = random ?? Random.secure();
+        _random = random ?? Random.secure(),
+        _timerFactory = timerFactory ?? Timer.new;
+
+  /// Dipanggil setiap PIN sesi aktif diganti (auto-reset 5 menit
+  /// atau [regeneratePin] manual), supaya UI menampilkan kode +
+  /// hitung mundur yang baru. Kode tidak boleh ditulis ke log.
+  final void Function(PairingSession session)? onPinRegenerated;
 
   final TrustedDeviceStore _store;
   final Duration codeTtl;
@@ -109,9 +130,14 @@ class PairingService {
   final Duration restartCooldown;
   final int Function() _nowMs;
   final Random _random;
+  final Timer Function(Duration, void Function()) _timerFactory;
 
   PairingSession? _active;
   int _attemptsLeft = 0;
+
+  /// Timer auto-reset PIN (Poin 3): menyala selama sesi aktif,
+  /// menembak tepat saat [pinExpiresAt].
+  Timer? _pinResetTimer;
 
   /// fingerprint -> waktu (ms) cooldown berakhir.
   final Map<String, int> _cooldownUntilMs = {};
@@ -122,12 +148,17 @@ class PairingService {
     final session = _active;
     if (session == null) return null;
     if (_nowMs() >= session.expiresAtMs) {
-      _active = null;
-      _attemptsLeft = 0;
-      return null;
+      // Kode lama hangus. Timer biasanya sudah menggantinya tepat
+      // waktu; jalur lazy ini menutup celah jam palsu di test /
+      // timer yang terlambat, supaya kode mati tidak pernah
+      // dikembalikan sebagai sesi aktif.
+      return _regeneratePin(session);
     }
     return session;
   }
+
+  /// Kapan PIN sesi aktif hangus, atau null bila tidak ada sesi.
+  DateTime? get pinExpiresAt => activeSession?.pinExpiresAt;
 
   int get attemptsLeft => activeSession == null ? 0 : _attemptsLeft;
 
@@ -177,11 +208,63 @@ class PairingService {
     );
     _active = session;
     _attemptsLeft = maxAttempts;
+    _armPinResetTimer(session);
     return session;
   }
 
+  /// Ganti PIN sesi aktif sekarang juga (tombol regenerate manual
+  /// di pop-up). Kode lama langsung hangus; sisa percobaan TIDAK
+  /// di-reset, supaya regenerate tidak bisa dipakai memperbarui
+  /// jatah tebak. Null bila tidak ada sesi aktif.
+  PairingSession? regeneratePin() {
+    final session = _active;
+    if (session == null) return null;
+    return _regeneratePin(session);
+  }
+
+  PairingSession _regeneratePin(PairingSession session) {
+    final renewed = PairingSession(
+      deviceId: session.deviceId,
+      deviceName: session.deviceName,
+      fingerprint: session.fingerprint,
+      certificateDer: session.certificateDer,
+      code: _generateCode(),
+      expiresAtMs: _nowMs() + codeTtl.inMilliseconds,
+      isRepairing: session.isRepairing,
+    );
+    _active = renewed;
+    _armPinResetTimer(renewed);
+    onPinRegenerated?.call(renewed);
+    return renewed;
+  }
+
+  void _armPinResetTimer(PairingSession session) {
+    _pinResetTimer?.cancel();
+    final remainingMs = session.expiresAtMs - _nowMs();
+    _pinResetTimer = _timerFactory(
+      Duration(milliseconds: remainingMs < 0 ? 0 : remainingMs),
+      () {
+        // Hanya reset bila sesi ini masih yang aktif dan belum
+        // berubah jadi paired (sukses/batal mengosongkan _active
+        // dan membatalkan timer di cancelPairing).
+        final active = _active;
+        if (active != null &&
+            active.fingerprint == session.fingerprint &&
+            active.code == session.code) {
+          _regeneratePin(active);
+        }
+      },
+    );
+  }
+
+  /// Matikan timer auto-reset dan batalkan sesi (shutdown aplikasi
+  /// / tearDown test, supaya Timer 5 menit tidak menggantung).
+  void dispose() => cancelPairing();
+
   /// Batalkan sesi aktif (pengguna menutup dialog pairing).
   void cancelPairing() {
+    _pinResetTimer?.cancel();
+    _pinResetTimer = null;
     _active = null;
     _attemptsLeft = 0;
   }
@@ -194,13 +277,13 @@ class PairingService {
   /// daftar penuh) diteruskan ke pemanggil; sesi tetap dihanguskan
   /// supaya kode tidak bisa dicoba ulang untuk target lain.
   Future<PairingResult> completePairing(String enteredCode) async {
-    final session = _active;
+    // Lewat getter: kode yang sudah lewat masa berlaku sudah
+    // diganti auto-reset, jadi kode lama yang dimasukkan terlambat
+    // dinilai sebagai kode salah terhadap PIN baru (dan mengurangi
+    // sisa percobaan), bukan diterima.
+    final session = activeSession;
     if (session == null) return PairingResult.noActiveSession;
     final now = _nowMs();
-    if (now >= session.expiresAtMs) {
-      cancelPairing();
-      return PairingResult.expired;
-    }
     if (!_constantTimeEquals(enteredCode.trim(), session.code)) {
       _attemptsLeft -= 1;
       if (_attemptsLeft <= 0) {

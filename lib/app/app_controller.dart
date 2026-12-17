@@ -7,7 +7,9 @@ import 'package:path_provider/path_provider.dart';
 import 'package:uuid/uuid.dart';
 import 'package:web_socket_channel/io.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
+import 'package:window_manager/window_manager.dart';
 
+import '../core/errors/user_error_message.dart';
 import '../core/platform/device_identity_service.dart'
     hide formatFingerprint, normalizeFingerprint;
 import '../core/platform/dropped_content.dart';
@@ -82,7 +84,7 @@ class _OutgoingPairing {
 /// khusus trusted. Tanpa secure storage aplikasi gagal mulai
 /// (fail-closed), tidak ada fallback plaintext.
 class AppController extends ChangeNotifier {
-  static const String appVersion = '0.2.2';
+  static const String appVersion = '0.2.6';
 
   String status = 'Menyiapkan…';
   String deviceName = Platform.localHostname;
@@ -100,11 +102,31 @@ class AppController extends ChangeNotifier {
   String? ownFingerprint;
   List<TrustedDevice> trustedDevices = const [];
 
-  /// Kode pairing masuk yang harus ditampilkan di layar ini.
+  /// Kode pairing masuk yang harus ditampilkan di layar ini
+  /// (pop-up PairingRequestDialog, Poin 3).
   String? incomingPairingCode;
   String? incomingPairingName;
+  String? incomingPairingDeviceId;
+  String? incomingPairingFingerprint;
+
+  /// Kapan [incomingPairingCode] hangus dan diganti otomatis
+  /// (auto-reset 5 menit di PairingService).
+  DateTime? incomingPairingPinExpiresAt;
   bool get hasOutgoingPairing => _outgoingPairing != null;
   String? get outgoingPairingPeerName => _outgoingPairing?.peer.name;
+
+  /// Kapan kode pairing keluar kedaluwarsa di sisi peer
+  /// (dari `expiresInSeconds` respons /pairing/start).
+  DateTime? outgoingPairingPinExpiresAt;
+
+  /// Transfer kirim keluar yang sedang berjalan bisa dibatalkan
+  /// dari panel progres; transfer masuk belum punya jalur batal.
+  bool get canCancelOutgoingTransfer => _sendCancelToken != null;
+  TransferCancelToken? _sendCancelToken;
+
+  void cancelOutgoingTransfer() {
+    _sendCancelToken?.cancel();
+  }
 
   DeviceIdentity? _identity;
   TrustedDeviceStore? _trustedStore;
@@ -138,6 +160,53 @@ class AppController extends ChangeNotifier {
     if (!_disposed) notifyListeners();
   }
 
+  /// Bawa jendela aplikasi ke depan (klik tray / permintaan pairing
+  /// masuk). window_manager 0.7 native API, sinkron — bukan pola lama
+  /// `windowManager.ensureInitialized()` (sekarang legacy.dart
+  /// deprecated). Desktop saja: di Android fungsi ini tidak pernah
+  /// menyentuh plugin. Fallback getAll() disengaja (usul Hana): di
+  /// Windows jendela tersembunyi bukan "current", jadi getCurrent()
+  /// bisa null persis di skenario tray ini. Gagal = log saja, tooltip
+  /// tray tetap jadi penanda; jangan sampai menjatuhkan alur pairing.
+  void bringWindowToFront() {
+    if (!Platform.isWindows && !Platform.isLinux) return;
+    try {
+      final all = WindowManager.instance.getAll();
+      final window = WindowManager.instance.getCurrent() ??
+          (all.isEmpty ? null : all.first);
+      if (window == null) {
+        _addLog('Tray: jendela tidak ditemukan, fallback tooltip.');
+        return;
+      }
+      window.show();
+      window.focus();
+    } catch (error) {
+      _addLog('Tray: gagal membawa jendela ke depan ($error), '
+          'fallback tooltip.');
+    }
+  }
+
+  /// Sapu folder staging antrean berumur > 24 jam saat aplikasi
+  /// mulai (sisa risiko Poin 5): antrean sesi ini belum ada saat
+  /// start(), jadi tidak ada antrean aktif yang ikut terhapus.
+  /// Gagal menyapu tidak boleh menggagalkan start.
+  Future<void> _sweepStaleStaging(Directory supportDir) async {
+    try {
+      final root = Directory('${supportDir.path}/staging');
+      if (!await root.exists()) return;
+      final cutoff = DateTime.now().subtract(const Duration(hours: 24));
+      await for (final entry in root.list()) {
+        if (entry is! Directory) continue;
+        final stat = await entry.stat();
+        if (stat.modified.isBefore(cutoff)) {
+          await entry.delete(recursive: true);
+        }
+      }
+    } catch (_) {
+      // Best-effort: staging lama dibersihkan kesempatan berikutnya.
+    }
+  }
+
   Future<String> _loadOrCreateDeviceId(Directory supportDir) async {
     final file = File('${supportDir.path}/device_id.txt');
     if (await file.exists()) {
@@ -159,16 +228,17 @@ class AppController extends ChangeNotifier {
   Future<Directory> _downloadDirectory() async {
     if (Platform.isAndroid) {
       final docs = await getApplicationDocumentsDirectory();
-      return Directory('${docs.path}/LanFileDropMesh');
+      return Directory('${docs.path}/MeshDrop');
     }
     final downloads = await getDownloadsDirectory();
     final base = downloads?.path ?? Directory.current.path;
-    return Directory('$base/LanFileDropMesh');
+    return Directory('$base/MeshDrop');
   }
 
   Future<void> start() async {
     try {
       final supportDir = await getApplicationSupportDirectory();
+      await _sweepStaleStaging(supportDir);
       deviceId = await _loadOrCreateDeviceId(supportDir);
       final downloadDir = await _downloadDirectory();
 
@@ -182,9 +252,29 @@ class AppController extends ChangeNotifier {
           TrustedDeviceStore(_SecureTrustedDeviceStorage(secretStore));
       await _trustedStore!.load();
       trustedDevices = _trustedStore!.devices;
-      _pairing = PairingService(_trustedStore!);
+      _pairing = PairingService(
+        _trustedStore!,
+        onPinRegenerated: (session) {
+          // Auto-reset/manual regenerate: perbarui PIN yang tampil
+          // hanya bila sesi ini memang yang sedang ditampilkan.
+          if (incomingPairingFingerprint != session.fingerprint) return;
+          incomingPairingCode = session.code;
+          incomingPairingPinExpiresAt = session.pinExpiresAt;
+          _addLog('PIN pairing ${session.deviceName} diganti '
+              '(kode lama hangus, berlaku 5 menit lagi).');
+          notifyListeners();
+        },
+      );
       _subs.add(_trustedStore!.changes.listen((devices) {
         trustedDevices = devices;
+        // Pairing masuk selesai: pop-up/kartu PIN tidak boleh
+        // tertinggal menampilkan kode yang sudah tidak berlaku.
+        if (incomingPairingFingerprint != null &&
+            devices.any(
+                (d) => d.fingerprint == incomingPairingFingerprint)) {
+          _clearIncomingPairing();
+          _tray?.clearPairingNotification();
+        }
         _syncClipboardConnections();
         if (!_disposed) notifyListeners();
       }));
@@ -223,6 +313,14 @@ class AppController extends ChangeNotifier {
         onPairingSession: (session) {
           incomingPairingCode = session.code;
           incomingPairingName = session.deviceName;
+          incomingPairingDeviceId = session.deviceId;
+          incomingPairingFingerprint = session.fingerprint;
+          incomingPairingPinExpiresAt = session.pinExpiresAt;
+          // Aplikasi di tray: tanda di tooltip tray (fallback) +
+          // bawa jendela ke depan supaya pop-up PIN langsung terlihat
+          // (window_manager, keputusan Raphael/Matt).
+          _tray?.notifyPairingRequest(session.deviceName);
+          bringWindowToFront();
           _addLog('Permintaan pairing dari ${session.deviceName}: '
               'kode ditampilkan di layar ini (5 menit).');
           notifyListeners();
@@ -247,7 +345,8 @@ class AppController extends ChangeNotifier {
         if (progress.phase == TransferPhase.sessionDone) {
           _addLog('Terima selesai: ${progress.fileName}');
         } else if (progress.phase == TransferPhase.failed) {
-          _addLog('Transfer masuk gagal: ${progress.error}');
+          _addLog('Transfer masuk gagal: '
+              '${userErrorMessage(progress.error ?? 'unknown', action: 'menerima file')}');
         }
         if (!_disposed) notifyListeners();
       }));
@@ -287,8 +386,7 @@ class AppController extends ChangeNotifier {
       await _discovery!.start();
 
       _tray = TrayService(
-        onShowWindow: () => _addLog('Tray: tampilkan jendela '
-            '(window_manager belum dipasang, jendela tidak disembunyikan)'),
+        onShowWindow: bringWindowToFront,
         onToggleClipboardMesh: (enabled) =>
             unawaited(setClipboardEnabled(enabled)),
         onExit: () => unawaited(shutdown(exitProcess: true)),
@@ -493,11 +591,15 @@ class AppController extends ChangeNotifier {
     String? capturedFingerprint;
     _addLog('Mengirim ${sources.length} file ke ${peer.name}'
         '${trusted == null ? ' (belum pairing, menunggu persetujuan manual di sana)' : ''}…');
+    final cancelToken = TransferCancelToken();
+    _sendCancelToken = cancelToken;
+    notifyListeners();
     try {
       await for (final progress in client.send(
         host: peer.host,
         port: peer.port,
         sources: sources,
+        cancelToken: cancelToken,
         expectedTlsFingerprint: trusted?.fingerprint,
         expectedReceiverFingerprint: trusted?.fingerprint,
         onUnpinnedServerCertificate: trusted != null
@@ -516,12 +618,19 @@ class AppController extends ChangeNotifier {
         if (progress.phase == TransferPhase.sessionDone) {
           _addLog('Kirim ke ${peer.name} selesai.');
         } else if (progress.phase == TransferPhase.failed) {
-          _addLog('Kirim ke ${peer.name} gagal: ${progress.error}');
+          _addLog('Kirim ke ${peer.name} gagal: '
+            '${userErrorMessage(progress.error ?? 'unknown', action: 'mengirim')}');
         }
         if (!_disposed) notifyListeners();
       }
     } catch (error) {
-      _addLog('Kirim ke ${peer.name} gagal: $error');
+      _addLog('Kirim ke ${peer.name} gagal: '
+            '${userErrorMessage(error, action: 'mengirim')}');
+    } finally {
+      if (identical(_sendCancelToken, cancelToken)) {
+        _sendCancelToken = null;
+        if (!_disposed) notifyListeners();
+      }
     }
   }
 
@@ -539,7 +648,8 @@ class AppController extends ChangeNotifier {
     } catch (error) {
       clipboardEnabled = previous;
       _clipboardStarted = previous && _clipboardStarted;
-      _addLog('Toggle clipboard gagal: $error');
+      _addLog('Toggle clipboard gagal: '
+          '${userErrorMessage(error, action: 'mengubah clipboard mesh')}');
     } finally {
       _tray?.setClipboardEnabled(clipboardEnabled);
     }
@@ -622,7 +732,8 @@ class AppController extends ChangeNotifier {
       _clipboardChannels[peer.id] = channel;
       _addLog('Clipboard terhubung ke ${peer.name} (trusted).');
     } catch (error) {
-      _addLog('Clipboard ke ${peer.name} gagal: $error');
+      _addLog('Clipboard ke ${peer.name} gagal: '
+          '${userErrorMessage(error, action: 'mengirim clipboard')}');
     } finally {
       _clipboardConnecting.remove(peer.id);
     }
@@ -755,6 +866,10 @@ class AppController extends ChangeNotifier {
     if (result['alreadyTrusted'] == true) {
       _addLog('${peer.name} sudah mempercayai perangkat ini.');
     }
+    final expiresInSeconds = result['expiresInSeconds'];
+    outgoingPairingPinExpiresAt = expiresInSeconds is num
+        ? DateTime.now().add(Duration(seconds: expiresInSeconds.toInt()))
+        : null;
     _outgoingPairing = _OutgoingPairing(
       peer: peer,
       fingerprint: fingerprint!,
@@ -803,6 +918,7 @@ class AppController extends ChangeNotifier {
       await store.trust(device);
     }
     _outgoingPairing = null;
+    outgoingPairingPinExpiresAt = null;
     _addLog('Pairing dengan ${outgoing.peer.name} selesai — '
         'sekarang trusted (auto-accept + clipboard).');
     notifyListeners();
@@ -810,7 +926,22 @@ class AppController extends ChangeNotifier {
 
   void cancelOutgoingPairing() {
     _outgoingPairing = null;
+    outgoingPairingPinExpiresAt = null;
     notifyListeners();
+  }
+
+  void _clearIncomingPairing() {
+    incomingPairingCode = null;
+    incomingPairingName = null;
+    incomingPairingDeviceId = null;
+    incomingPairingFingerprint = null;
+    incomingPairingPinExpiresAt = null;
+  }
+
+  /// Tombol regenerate manual di pop-up/kartu PIN: kode lama
+  /// langsung hangus, UI diperbarui lewat onPinRegenerated.
+  void regenerateIncomingPairingPin() {
+    _pairing?.regeneratePin();
   }
 
   void dismissIncomingPairingCode() {
@@ -818,8 +949,8 @@ class AppController extends ChangeNotifier {
     // kode yang sudah ditolak pengguna tidak boleh tetap bisa
     // dipakai dari perangkat lawan (temuan checker Roxy, v0.2.1).
     _pairing?.cancelPairing();
-    incomingPairingCode = null;
-    incomingPairingName = null;
+    _clearIncomingPairing();
+    _tray?.clearPairingNotification();
     notifyListeners();
   }
 
@@ -833,6 +964,7 @@ class AppController extends ChangeNotifier {
   bool isTrustedPeer(String peerId) => _trustedStore?[peerId] != null;
 
   Future<void> shutdown({bool exitProcess = false}) async {
+    _pairing?.dispose();
     for (final channel in _clipboardChannels.values) {
       await channel.sink.close();
     }

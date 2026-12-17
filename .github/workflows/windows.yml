@@ -1,4 +1,4 @@
-name: Windows build
+name: Windows build (MeshDrop)
 
 on:
   push:
@@ -20,15 +20,37 @@ jobs:
       - name: Show Flutter version
         run: flutter --version
 
-      # Paket ini belum membawa folder platform windows/.
-      # Generate scaffold di folder sementara, lalu salin folder
+      # Bila repo sudah membawa windows/ lengkap, pakai itu apa adanya.
+      # Bila belum, generate scaffold di folder sementara lalu salin
       # windows/-nya saja supaya lib/ dan pubspec.yaml tidak tertimpa.
-      - name: Generate Windows scaffold
+      # app_icon.ico MeshDrop yang sudah ada di repo dipertahankan,
+      # tidak ditimpa ikon Flutter bawaan scaffold.
+      - name: Generate Windows scaffold (bila belum ada)
         shell: pwsh
         run: |
-          $scaffold = Join-Path $env:RUNNER_TEMP "lan_file_drop_scaffold"
-          flutter create --platforms=windows --project-name lan_file_drop_mesh $scaffold
-          Copy-Item -Recurse (Join-Path $scaffold "windows") (Join-Path $PWD "windows")
+          if (Test-Path "windows/CMakeLists.txt") {
+            Write-Host "windows/ sudah ada di repo, scaffold tidak di-generate ulang."
+          } else {
+            $iconBackup = $null
+            if (Test-Path "windows/runner/resources/app_icon.ico") {
+              $iconBackup = Join-Path $env:RUNNER_TEMP "meshdrop_app_icon.ico"
+              Copy-Item "windows/runner/resources/app_icon.ico" $iconBackup
+            }
+            $scaffold = Join-Path $env:RUNNER_TEMP "lan_file_drop_scaffold"
+            flutter create --platforms=windows --project-name lan_file_drop_mesh $scaffold
+            if (Test-Path "windows") { Remove-Item -Recurse -Force "windows" }
+            Copy-Item -Recurse (Join-Path $scaffold "windows") (Join-Path $PWD "windows")
+            if ($iconBackup) {
+              Copy-Item -Force $iconBackup "windows/runner/resources/app_icon.ico"
+              Write-Host "app_icon.ico MeshDrop dipulihkan di atas scaffold."
+            }
+          }
+
+      # BINARY_NAME "MeshDrop", metadata Runner.rc, judul window main.cpp.
+      # Script gagal keras bila pola template berubah.
+      - name: Apply MeshDrop branding
+        shell: pwsh
+        run: ./tools/apply_meshdrop_branding.ps1
 
       - name: Install dependencies
         run: flutter pub get
@@ -42,9 +64,19 @@ jobs:
       - name: Build Windows release
         run: flutter build windows --release
 
+      - name: Verify MeshDrop.exe
+        shell: pwsh
+        run: |
+          $exe = "build/windows/x64/runner/Release/MeshDrop.exe"
+          if (-not (Test-Path $exe)) {
+            Get-ChildItem "build/windows/x64/runner/Release/" | Format-Table Name
+            throw "MeshDrop.exe tidak ditemukan - cek BINARY_NAME di windows/CMakeLists.txt"
+          }
+          Write-Host "OK $exe"
+
       - name: Upload Windows build
         uses: actions/upload-artifact@v4
         with:
-          name: lan-file-drop-windows
+          name: MeshDrop-windows-x64
           path: build/windows/x64/runner/Release/
           if-no-files-found: error

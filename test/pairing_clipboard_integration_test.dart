@@ -119,6 +119,7 @@ void main() {
   });
 
   tearDown(() async {
+    pairing.dispose();
     await server.stop();
     await inbox.delete(recursive: true);
   });

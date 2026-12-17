@@ -160,6 +160,8 @@ class LocalTransferServer {
     this.maxFileBytes = 64 * 1024 * 1024 * 1024, // 64 GiB safety cap
     this.maxSessionBytes,
     this.maxOfferBodyBytes = 1024 * 1024,
+    this.progressInterval = const Duration(milliseconds: 120),
+    this.sinkFlushEveryBytes = 4 * 1024 * 1024,
   })  : _verifier = verifier,
         _authenticator = PeerAuthenticator(
           ownFingerprint: ownFingerprint,
@@ -222,6 +224,17 @@ class LocalTransferServer {
   final int? maxSessionBytes;
   final int maxOfferBodyBytes;
 
+  /// Minimum spacing between transferring progress snapshots
+  /// (Poin 4 spek Matt: 100-150 ms). fileDone/sessionDone/failed
+  /// snapshots are always emitted.
+  final Duration progressInterval;
+
+  /// Await IOSink.flush() after this many received bytes so a slow
+  /// disk applies backpressure instead of buffering unboundedly in
+  /// RAM. Received bytes are streamed to the .part file, never held
+  /// whole in memory.
+  final int sinkFlushEveryBytes;
+
   HttpServer? _server;
   final Map<String, _Session> _sessionsByToken = {};
 
@@ -234,7 +247,8 @@ class LocalTransferServer {
       StreamController<TransferProgress>.broadcast();
   final Random _random = Random.secure();
 
-  /// Receiving-side progress snapshots (per chunk, per file, per session).
+  /// Receiving-side progress snapshots (throttled while transferring,
+  /// always on file/session completion or failure).
   Stream<TransferProgress> get progress => _progress.stream;
 
   bool get isRunning => _server != null;
@@ -730,6 +744,9 @@ class LocalTransferServer {
     try {
       reserved = await _reserveTarget(fileName);
       final sink = reserved.partFile.openWrite();
+      var sinceSinkFlush = 0;
+      final progressWatch = Stopwatch()..start();
+      int? lastProgressMs;
       final body = StreamIterator(request.read());
       try {
         while (await body.moveNext()) {
@@ -750,14 +767,25 @@ class LocalTransferServer {
           fileBytes += chunk.length;
           session.countedBytes += chunk.length;
           sink.add(chunk);
+          sinceSinkFlush += chunk.length;
+          if (sinceSinkFlush >= sinkFlushEveryBytes) {
+            await sink.flush();
+            sinceSinkFlush = 0;
+          }
           // Keep the session alive while bytes are flowing, however
           // long a single huge file takes.
           if (session.expiresAt
               .isBefore(DateTime.now().add(sessionTtl ~/ 2))) {
             session.touch(sessionTtl);
           }
-          _emit(session, TransferPhase.transferring, fileName, fileIndex,
-              fileBytes, manifest.size, meter);
+          final nowMs = progressWatch.elapsedMilliseconds;
+          if (lastProgressMs == null ||
+              nowMs - lastProgressMs >= progressInterval.inMilliseconds ||
+              fileBytes == manifest.size) {
+            lastProgressMs = nowMs;
+            _emit(session, TransferPhase.transferring, fileName, fileIndex,
+                fileBytes, manifest.size, meter);
+          }
         }
         await body.cancel();
         await sink.flush();

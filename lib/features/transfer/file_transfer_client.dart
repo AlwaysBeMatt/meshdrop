@@ -27,6 +27,7 @@ library;
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'transfer_models.dart';
 import 'transfer_security.dart';
@@ -127,6 +128,8 @@ class FileTransferClient {
     this.offerTimeout = const Duration(seconds: 90),
     this.connectTimeout = const Duration(seconds: 10),
     this.flushEveryBytes = 4 * 1024 * 1024,
+    this.chunkSizeBytes = 1024 * 1024,
+    this.progressInterval = const Duration(milliseconds: 120),
   });
 
   /// This device's peer id / display name, sent in the offer manifest.
@@ -146,6 +149,17 @@ class FileTransferClient {
 
   /// Await `flush()` after this many buffered bytes (backpressure).
   final int flushEveryBytes;
+
+  /// Upload chunk size (Poin 4 spek Matt: 1-4 MB). The source stream
+  /// (File.openRead defaults to ~64 KB chunks) is re-chunked to this
+  /// size so request.add/flush/progress run per MiB, not per 64 KB.
+  final int chunkSizeBytes;
+
+  /// Minimum spacing between transferring progress snapshots
+  /// (Poin 4: 100-150 ms) so UI notifyListeners/setState cannot
+  /// throttle the transfer. The final snapshot of a file and the
+  /// fileDone/sessionDone snapshots are always emitted.
+  final Duration progressInterval;
 
   HttpClient _newClient({
     String? expectedTlsFingerprint,
@@ -333,6 +347,8 @@ class FileTransferClient {
     final uploadNonce = result.uploadNonce!;
     yield snapshot(TransferPhase.offering, 0, 0, sessionId: sessionId);
 
+    final progressWatch = Stopwatch()..start();
+    int? lastProgressMs;
     for (var i = 0; i < sources.length; i++) {
       if (cancelToken?.isCancelled ?? false) {
         throw const TransferException('cancelled by user');
@@ -351,8 +367,14 @@ class FileTransferClient {
         cancelToken: cancelToken,
       )) {
         fileSent = sent;
-        yield snapshot(TransferPhase.transferring, i, fileSent,
-            sessionId: sessionId);
+        final nowMs = progressWatch.elapsedMilliseconds;
+        if (lastProgressMs == null ||
+            nowMs - lastProgressMs >= progressInterval.inMilliseconds ||
+            fileSent == sizes[i]) {
+          lastProgressMs = nowMs;
+          yield snapshot(TransferPhase.transferring, i, fileSent,
+              sessionId: sessionId);
+        }
       }
       overallSent += fileSent;
       lastFileSent = fileSent;
@@ -472,7 +494,8 @@ class FileTransferClient {
 
       var sent = 0;
       var sinceFlush = 0;
-      await for (final chunk in source.openRead()) {
+      await for (final chunk
+          in rechunkBytes(source.openRead(), chunkSizeBytes)) {
         if (cancelToken?.isCancelled ?? false) {
           request.abort();
           throw const TransferException('cancelled by user');
@@ -500,6 +523,40 @@ class FileTransferClient {
       client.close(force: true);
     }
   }
+}
+
+/// Re-chunks [source] into pieces of exactly [chunkSize] bytes
+/// (last piece may be smaller; empty source yields nothing).
+/// Byte order and content are preserved exactly.
+Stream<List<int>> rechunkBytes(
+    Stream<List<int>> source, int chunkSize) async* {
+  if (chunkSize <= 0) {
+    throw ArgumentError.value(chunkSize, 'chunkSize', 'must be > 0');
+  }
+  var builder = BytesBuilder(copy: false);
+  var buffered = 0;
+  await for (final chunk in source) {
+    var offset = 0;
+    while (offset < chunk.length) {
+      final remaining = chunk.length - offset;
+      if (buffered == 0 && remaining >= chunkSize) {
+        yield chunk.sublist(offset, offset + chunkSize);
+        offset += chunkSize;
+        continue;
+      }
+      final room = chunkSize - buffered;
+      final take = remaining < room ? remaining : room;
+      builder.add(chunk.sublist(offset, offset + take));
+      buffered += take;
+      offset += take;
+      if (buffered == chunkSize) {
+        yield builder.takeBytes();
+        builder = BytesBuilder(copy: false);
+        buffered = 0;
+      }
+    }
+  }
+  if (buffered > 0) yield builder.takeBytes();
 }
 
 /// Minimal extension-based MIME guess (avoids a `mime` dependency for the

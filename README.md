@@ -1,4 +1,4 @@
-# LAN File Drop & Clipboard Mesh
+# MeshDrop
 
 Kirim file dan sinkronkan clipboard antar perangkat di jaringan lokal yang
 sama — Windows, Linux, Android, satu codebase Flutter. Tanpa internet,
@@ -6,35 +6,6 @@ tanpa login, tanpa input IP manual: perangkat menemukan satu sama lain
 lewat mDNS (`_lanmesh._tcp`) dengan fallback UDP broadcast/multicast
 port 53318, lalu transfer berjalan lewat server lokal (shelf) di port
 dinamis.
-
-## Download
-
-**[⬇ Download MeshDrop untuk Windows](../../releases/latest)**
-
-1. Klik tombol di atas, lalu pilih versi paling baru.
-2. Download file zip Windows-nya: `MeshDrop-v0.2.5-windows-x64.zip`
-   (nama versi mengikuti rilis terbaru).
-3. Klik kanan file zip → **Extract All…** → **Extract**. Jangan jalankan
-   langsung dari dalam zip.
-4. Buka folder hasil extract, lalu klik dua kali file `.exe` di dalamnya.
-   Jangan pindahkan exe-nya sendirian — file pendukung di folder itu
-   dibutuhkan aplikasi.
-5. Kalau Windows menampilkan peringatan biru "Windows protected your PC",
-   klik **More info** → **Run anyway** hanya kalau kamu download dari
-   halaman Release resmi repo ini. Peringatan itu muncul karena aplikasinya
-   belum ditandatangani secara digital. Buat memastikan file-nya utuh,
-   cocokkan checksum-nya: jalankan
-   `Get-FileHash .\MeshDrop-v0.2.5-windows-x64.zip -Algorithm SHA256`
-   di PowerShell, hasilnya harus sama dengan baris zip tersebut di file
-   `SHA256SUMS.txt` pada halaman Release.
-6. Ulangi langkah yang sama di komputer lain yang terhubung ke
-   Wi-Fi/jaringan yang sama — perangkat akan saling menemukan secara
-   otomatis, tanpa perlu login atau memasukkan alamat IP.
-
-MeshDrop tidak perlu diinstal: cukup extract dan jalankan. Untuk
-menghapusnya, tutup aplikasinya lalu hapus folder hasil extract.
-
-
 
 ## Cara pakai
 
@@ -44,10 +15,11 @@ menghapusnya, tutup aplikasinya lalu hapus folder hasil extract.
    Share Sheet (Android) lalu pilih peer dan tekan kirim.
 4. Perangkat asing: penerima melihat dialog persetujuan (dengan
    fingerprint pengirim) sebelum file diterima. Perangkat trusted
-   (sudah pairing) auto-accept. File masuk ke folder `LanFileDropMesh`
+   (sudah pairing) auto-accept. File masuk ke folder `MeshDrop`
    di Downloads (desktop) atau dokumen aplikasi (Android).
 5. **Pairing**: pilih peer, tekan **Pairing**, lalu masukkan kode 6
-   digit yang tampil di layar peer (berlaku 5 menit). Setelah pairing,
+   digit yang tampil di pop-up peer (berlaku 5 menit, lalu hangus
+   dan berganti otomatis selama sesi pairing belum selesai). Setelah pairing,
    fingerprint sertifikat peer terpinning dan kedua perangkat saling
    trusted.
 6. Toggle **Live Clipboard Mesh** menyalakan sinkron clipboard teks/PNG.
@@ -80,15 +52,29 @@ bila applicationId final berbeda.
 
 ## Build Windows lewat GitHub Actions (tanpa Visual Studio lokal)
 
-Paket v0.2.5 membawa `.github/workflows/windows.yml`. Push isi paket
+Paket v0.2.6 membawa `.github/workflows/windows.yml`. Push isi paket
 ini ke repo GitHub (private boleh), lalu buka tab **Actions** — workflow
 **Windows build** jalan otomatis saat push, atau jalankan manual lewat
 **Run workflow**. Workflow itu men-generate scaffold `windows/` di
 runner, lalu menjalankan `flutter pub get`, `flutter analyze`,
 `flutter test`, dan `flutter build windows --release`. Hasilnya bisa
-diunduh dari artifact **lan-file-drop-windows** di halaman run yang
+diunduh dari artifact **MeshDrop-windows-x64** di halaman run yang
 hijau. Jadi laptop lokal tidak perlu Visual Studio untuk membuktikan
 test + build Windows.
+
+## Catatan v0.2.6
+
+- UI dirombak: area drop, panel perangkat, keamanan/pairing, riwayat,
+  panel progres (MB/s + ETA + tombol batal kirim keluar).
+- Permintaan pairing tampil sebagai pop-up dengan PIN 6 angka +
+  hitung mundur 5 menit; dari tray, jendela dibawa ke depan
+  (Windows/Linux).
+- Nama aplikasi, exe (`MeshDrop.exe`), ikon, dan folder terima
+  default jadi **MeshDrop**. Folder lama `LanFileDropMesh` tidak
+  dipindah/dihapus otomatis. Nama paket Dart dan mDNS
+  `_lanmesh._tcp` sengaja tetap demi kompatibilitas.
+- Transfer lebih cepat (chunk 1 MiB, throttle progres) — klaim
+  angka menunggu benchmark/smoke test dua perangkat.
 
 ## Arsitektur
 

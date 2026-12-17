@@ -245,6 +245,9 @@ void main() {
       );
     });
 
+    // Timer auto-reset PIN 5 menit tidak boleh menggantung test.
+    tearDown(() => pairing.dispose());
+
     test('kode benar -> trusted dan sesi hangus (sekali pakai)', () async {
       final session = pairing.startPairing(
         deviceId: 'peer-1',
@@ -296,7 +299,11 @@ void main() {
       expect(store.isTrusted('peer-1', fpA), isFalse);
     });
 
-    test('kode kedaluwarsa ditolak', () async {
+    test('kode kedaluwarsa hangus dan diganti auto-reset 5 menit',
+        () async {
+      // Perilaku berubah sesuai Poin 3 spek Matt (2026-12-17):
+      // dulu sesi mati saat kedaluwarsa, sekarang kode lama hangus
+      // dan otomatis diganti kode baru untuk sesi yang sama.
       final session = pairing.startPairing(
         deviceId: 'peer-1',
         deviceName: 'Laptop Matt',
@@ -304,12 +311,19 @@ void main() {
         verifiedCertificateDer: derA,
       );
       now += const Duration(minutes: 5).inMilliseconds;
+      // Kode lama tidak lagi diterima.
       expect(
         await pairing.completePairing(session.code),
-        PairingResult.expired,
+        isNot(PairingResult.success),
       );
       expect(store.isTrusted('peer-1', fpA), isFalse);
-      expect(pairing.activeSession, isNull);
+      // Sesi yang sama hidup dengan PIN + masa berlaku baru.
+      final renewed = pairing.activeSession;
+      expect(renewed, isNotNull);
+      expect(renewed!.fingerprint, fpA);
+      expect(renewed.expiresAtMs,
+          now + const Duration(minutes: 5).inMilliseconds);
+      expect(pairing.pinExpiresAt, renewed.pinExpiresAt);
     });
 
     test('sesi baru membatalkan sesi lama', () async {
