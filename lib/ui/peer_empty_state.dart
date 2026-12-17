@@ -12,6 +12,8 @@
 /// if (peers.isEmpty)
 ///   PeerEmptyState(onRefresh: controller.refreshDiscovery)
 /// ```
+library;
+
 // material_ui belum tersedia di SDK Flutter saat ini; pakai material.dart.
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
