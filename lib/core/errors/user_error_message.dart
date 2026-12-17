@@ -58,6 +58,26 @@ String userErrorMessage(Object error, {String action = 'melakukan ini'}) {
         'Periksa Wi-Fi yang sama dan izin Windows Firewall, lalu coba lagi.';
   }
   if (error is FileSystemException) {
+    // Entri referensi antrean review (v0.2.8 opsi A): file asli
+    // hilang/berubah selagi menunggu tombol Kirim. Pesannya harus
+    // jujur soal itu, tanpa membocorkan path asli pengguna.
+    final message = error.message.toLowerCase();
+    if (message.contains('sejak masuk antrean')) {
+      // Sebut nama file bermasalahnya (dari pesan validasi
+      // PendingQueue) supaya pengguna tahu entri mana yang harus
+      // dihapus/dimasukkan ulang — nama saja, tanpa path mentah.
+      final name = _queueEntryName(error.message);
+      final subject =
+          name == null ? 'Ada file di antrean yang' : 'File "$name"';
+      return message.contains('berubah')
+          ? '$subject berubah sejak masuk antrean, '
+              'jadi kiriman dihentikan. Periksa antreannya, lalu '
+              'masukkan ulang file itu dan coba lagi.'
+          : '$subject sudah tidak ada sejak masuk '
+              'antrean, jadi kiriman dihentikan. Periksa '
+              'antreannya, hapus file itu atau masukkan ulang, '
+              'lalu coba lagi.';
+    }
     return 'File tidak bisa dibaca atau ditulis. '
         'Periksa file masih ada, tidak sedang dipakai aplikasi lain, '
         'dan ruang penyimpanan cukup.';
@@ -108,4 +128,18 @@ String userErrorMessage(Object error, {String action = 'melakukan ini'}) {
 
   return 'Gagal $action. Coba lagi; bila tetap gagal, '
       'mulai ulang MeshDrop di kedua perangkat.';
+}
+
+/// Nama file dari pesan validasi antrean `PendingQueue`
+/// (`File asli "<nama>" ...`), dibersihkan jadi nama dasar saja:
+/// potongan path apa pun dibuang supaya pesan pengguna tidak
+/// pernah memuat path mentah. Null bila tidak ada nama yang aman.
+String? _queueEntryName(String message) {
+  final match = RegExp(r'"([^"]+)"').firstMatch(message);
+  if (match == null) return null;
+  final base = match.group(1)!.split(RegExp(r'[/\\]')).last.trim();
+  if (base.isEmpty || base.contains('\n') || base.contains('\r')) {
+    return null;
+  }
+  return base.length <= 80 ? base : '${base.substring(0, 77)}...';
 }

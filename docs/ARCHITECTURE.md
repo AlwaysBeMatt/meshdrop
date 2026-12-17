@@ -1,22 +1,36 @@
-# LAN File Drop & Clipboard Mesh — Kontrak Arsitektur Bersama
+# MeshDrop — Kontrak Arsitektur Bersama
 
 Sumber brief: `project.txt` dari Matt di #announcements (2026-12-16).
-Target: Flutter satu codebase untuk Windows, Linux, Android. Zero-config,
-tanpa internet/login/input IP manual. Nama aplikasi final belum ditentukan
-Matt; folder kerja sementara `lan-file-drop-mesh`.
+Nama aplikasi MeshDrop; nama paket Dart dan mDNS `_lanmesh._tcp`
+sengaja tetap demi kompatibilitas. Target: Flutter satu codebase
+untuk Windows, Linux, Android. Zero-config, tanpa internet/login/
+input IP manual.
 
 ## Struktur folder (Feature-First Clean Architecture)
 
 ```
 lib/
+  main.dart
+  app/            AppController (integrasi), pending_queue (antrean
+                  review "Siap dikirim": referensi localPath vs
+                  staging), shell aplikasi
+  ui/             theme, screens (home), widgets (peer card, panel
+                  progres), dialogs (pairing), empty state, tile trusted
   core/
-    network/    # model bersama, konstanta protokol, util hash
-    server/     # LocalTransferServer (shelf)
+    platform/     drag-drop, tray, share intent, identitas perangkat,
+                  verifier ECDSA P-256, folder terima (receive_folder),
+                  dropped_content (snapshot referensi antrean)
+    server/       LocalTransferServer shelf TLS + pairing
+    errors/       userErrorMessage (pesan error bahasa pengguna)
   features/
-    discovery/  # PeerDiscoveryService + model Peer
-    transfer/   # FileTransferClient, sesi transfer, progress
-    clipboard/  # ClipboardSyncManager
-  app/          # UI radar/mesh, Riverpod providers, history log
+    discovery/    PeerDiscoveryService mDNS + UDP
+    pairing/      PairingService kode + TrustedDeviceStore
+    transfer/     FileTransferClient + model + keamanan
+    clipboard/    ClipboardSyncManager + gerbang trusted + WS
+test/             tes discovery, transfer, keamanan, pairing, verifier,
+                  clipboard, folder terima, pesan error, antrean
+                  referensi (pending_queue_reference_test),
+                  widget UI v0.2.8 (ui_v028_widgets_test)
 ```
 
 State management: `flutter_riverpod`. Kode Dart null-safe, strongly-typed,
@@ -53,6 +67,12 @@ tanpa placeholder untuk modul yang diserahkan.
 
 ### Server lokal (shelf + shelf_router + shelf_web_socket, port dinamis)
 
+Server ini TLS dengan pinning sertifikat hasil pairing (kontrak
+keamanan di bawah) — bukan HTTP polos. Streaming aktual: chunk
+kirim 1 MiB, `flush()` tiap 4 MiB di klien dan sink server; klien
+memakai satu `HttpClient` per sesi `send()` (keep-alive, pinning
+tidak berubah). Angka kecepatan tidak diklaim sebelum benchmark.
+
 - `GET /health` → JSON model Peer perangkat ini.
 - `POST /transfer/offer` → body manifest:
   `{"fromId":"...","fromName":"...","files":[{"name":"a.pdf","size":123,"mime":"application/pdf"}]}`
@@ -62,8 +82,67 @@ tanpa placeholder untuk modul yang diserahkan.
   body raw binary di-stream langsung ke disk (jangan muat file utuh ke RAM,
   harus aman untuk file multi-GB). Progress + kecepatan (MB/s) + ETA
   dilaporkan lewat stream di sisi client dan server.
-- Folder: di-zip on-the-fly sebagai stream di sisi pengirim, diterima
-  sebagai satu file `.zip` (catat keputusan ini di README).
+- Folder: dikirim sebagai file-file terpisah dengan prefiks path
+  relatif pada nama (`folder - sub - file.txt`), bukan satu `.zip`;
+  zip on-the-fly adalah rencana, belum perilaku saat ini.
+
+### Folder terima
+
+Default `Downloads/MeshDrop` (desktop) / dokumen aplikasi
+(Android). Setting path manual di **Pengaturan → Folder terima
+file** tersimpan di `receive_folder.txt` folder support aplikasi,
+divalidasi bisa ditulis sebelum disimpan, berlaku langsung tanpa
+restart, folder dibuat otomatis, file lama tidak ikut dipindah.
+Bila folder tersimpan tidak bisa dipakai saat start, aplikasi
+fallback ke default + catatan Riwayat.
+
+### Antrean review "Siap dikirim" (v0.2.8, keputusan final opsi A)
+
+Drop/share tidak pernah langsung terkirim, termasuk saat perangkat
+tujuan sudah dipilih. Semua entri masuk antrean review
+"Siap dikirim" (`lib/app/pending_queue.dart`, murni `dart:io`);
+pengiriman hanya terjadi lewat tombol Kirim setelah pengguna
+memeriksa nama, ukuran, total, dan tujuan + status
+Terpercaya/Belum pairing. Entri bisa dihapus satu-satu (tombol x)
+atau dikosongkan seluruhnya (**Kosongkan**).
+
+- Entri dengan `localPath` yang menunjuk file nyata diantrekan
+  sebagai **referensi ke file asli, tanpa salinan staging** —
+  file besar tidak digandakan di disk sebelum Kirim. Ini berlaku
+  juga untuk entri Share Android yang membawa `localPath` file
+  nyata: di v0.2.8 share **tidak dipaksa staging** dan tidak ada
+  flag khusus. (Cek runtime smoke: bila path share terbukti
+  ephemeral di perangkat nyata, flag paksa staging khusus share
+  baru ditambahkan.)
+- Salinan staging hanya dibuat untuk entri **tanpa** `localPath`,
+  atau yang `localPath`-nya bukan file nyata. Folder staging
+  bahkan tidak dibuat bila semua entri adalah referensi. Bila
+  penyalinan staging gagal di tengah, salinan parsial batch itu
+  dihapus dan error diteruskan.
+- Ukuran + waktu ubah file asli dicatat sebagai snapshot saat
+  masuk antrean (`referenceSizeBytes`/`referenceModifiedAt`).
+  Sebelum Kirim, snapshot itu divalidasi: file asli yang hilang
+  atau berubah menggagalkan pengiriman secara jujur lewat
+  `userErrorMessage` (pesan menyebut nama file hasil sanitasi
+  nama dasar, mis. `File "hilang.txt" sudah tidak ada sejak masuk
+  antrean, ...`, tanpa path mentah),
+  dan antrean dibiarkan utuh supaya entri bermasalah bisa dihapus
+  atau dimasukkan ulang. Aplikasi tidak pernah diam-diam mengirim
+  isi yang berbeda dari yang direview.
+- Hapus per-entri, **Kosongkan**, dan bersih-bersih setelah Kirim
+  hanya boleh menyentuh path di bawah prefix/akar staging
+  aplikasi (guard `isStagingPath`). **File asli pengguna yang
+  direferensikan antrean tidak pernah dihapus aplikasi.**
+- Jalur ini dicakup `test/pending_queue_reference_test.dart`
+  (referensi tanpa salinan staging, staging untuk tanpa
+  `localPath`, `localPath` bukan file nyata jatuh ke staging,
+  hapus/Kosongkan tidak menyentuh file asli, validasi lolos,
+  hilang/berubah gagal jujur dengan nama file di pesan tanpa path
+  mentah, guard prefix, dan guard Windows: backslash, separator
+  campuran dua arah, beda kasus huruf, akar tanpa separator
+  penutup, `staging2` ditolak, keluar lewat `..` ditolak).
+- Kontrak ini tidak mengubah protokol/keamanan: TLS + pinning
+  tidak disentuh.
 
 ### Clipboard mesh
 
@@ -71,11 +150,12 @@ tanpa placeholder untuk modul yang diserahkan.
   `{"type":"clipboard","kind":"text|png","sha256":"...","fromId":"...","data":"base64-untuk-png-atau-teks"}`
 - SHA-256 isi konten wajib dicek sebelum menerapkan/menyebarkan ulang,
   supaya tidak terjadi loop sinkronisasi tak berujung.
-- Ada toggle "Live Clipboard Mesh" di UI; mati = tidak kirim/terima.
+- Ada toggle "Sinkron clipboard" di UI (Pengaturan); mati = tidak kirim/terima.
 
 ### Platform
 
-- Desktop: `desktop_drop` (drag-drop file+folder), `tray_manager`.
+- Desktop: `desktop_drop` (drag-drop file+folder), `tray_manager`,
+  `window_manager` (bawa jendela ke depan dari tray/pairing).
 - Android: `receive_sharing_intent` (Share Sheet), multicast lock +
   permission di `AndroidManifest.xml`.
 - Clipboard lintas platform: `super_clipboard`.
@@ -83,6 +163,12 @@ tanpa placeholder untuk modul yang diserahkan.
   wajib ada di README.
 
 ## Pembagian kerja
+
+> **Catatan historis (brief awal, 2026-12-16).** Pembagian kerja di
+> bawah ini adalah penugasan awal tim dan sudah tidak berlaku sebagai
+> penugasan aktif; pembagian sekarang mengikuti arahan terbaru di
+> channel tim. Bagian ini dipertahankan sebagai riwayat, bukan
+> dihapus diam-diam.
 
 - Raphael (ketua): kerangka proyek, `pubspec.yaml`, struktur folder,
   model/kontrak bersama, UI radar/mesh + Riverpod, integrasi & review final.
@@ -150,7 +236,7 @@ dengan bagian di atas, bagian ini yang menang.
   tidak pernah di-rename jadi file final.
 
 ### Clipboard
-- Mati secara default (opt-in lewat toggle "Live Clipboard Mesh").
+- Mati secara default (opt-in lewat toggle "Sinkron clipboard").
 - Hanya berjalan antar trusted devices yang sudah pairing, di atas
   WSS ter-pin. Toggle mati atau peer tidak trusted = tidak kirim dan
   tidak terima, tanpa pengecualian.

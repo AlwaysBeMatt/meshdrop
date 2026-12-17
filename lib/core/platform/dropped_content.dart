@@ -8,6 +8,15 @@ import 'dart:async';
 /// akses provider setelah `onDrop` selesai). Lapisan transfer wajib
 /// mengonsumsi stream di dalam jendela itu atau menyalin ke storage milik
 /// aplikasi terlebih dahulu.
+///
+/// v0.2.8 (keputusan final Raphael, opsi A): entri antrean review yang
+/// punya [localPath] TIDAK disalin ke staging — antrean menyimpan
+/// referensi ke file asli ([openRead] membaca path asli saat Kirim),
+/// supaya file besar tidak digandakan di disk sebelum dikirim. Staging
+/// hanya untuk entri tanpa [localPath]. Konsekuensinya file asli bisa
+/// hilang/berubah selagi menunggu di antrean; itu dideteksi lewat
+/// snapshot [referenceSizeBytes]/[referenceModifiedAt] dan digagalkan
+/// secara jujur sebelum Kirim, bukan diam-diam mengirim isi lain.
 class DroppedEntry {
   const DroppedEntry({
     required this.name,
@@ -16,6 +25,8 @@ class DroppedEntry {
     required this.openRead,
     this.sizeBytes,
     this.localPath,
+    this.referenceSizeBytes,
+    this.referenceModifiedAt,
   });
 
   /// Nama file saja, mis. `laporan.pdf`.
@@ -35,7 +46,17 @@ class DroppedEntry {
 
   /// Path lokal bila platform menyediakannya (boleh null, mis. Android
   /// scoped storage). Jangan jadikan satu-satunya cara membaca.
+  /// Untuk entri antrean: path asli pengguna (referensi, tidak boleh
+  /// dihapus aplikasi) atau path salinan staging milik aplikasi.
   final String? localPath;
+
+  /// Snapshot ukuran file asli saat entri referensi masuk antrean.
+  /// Null untuk entri staging / entri yang belum diantrekan.
+  final int? referenceSizeBytes;
+
+  /// Snapshot waktu ubah file asli saat entri referensi masuk antrean.
+  /// Null untuk entri staging / entri yang belum diantrekan.
+  final DateTime? referenceModifiedAt;
 
   /// Stream isi file. Wajib streaming, jangan muat utuh ke RAM
   /// (target: aman file multi-GB).

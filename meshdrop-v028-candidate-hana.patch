@@ -1,0 +1,3304 @@
+diff -ruN a/README.md b/README.md
+--- a/README.md	2026-12-17 10:47:30.749254605 +0000
++++ b/README.md	2026-12-17 10:47:31.125344120 +0000
+@@ -10,26 +10,49 @@
+ ## Cara pakai
+ 
+ 1. Jalankan aplikasi di dua perangkat di LAN yang sama.
+-2. Peer yang online muncul di radar. Klik peer tujuan.
+-3. Drop file/folder ke jendela aplikasi (desktop), atau bagikan file dari
+-   Share Sheet (Android) lalu pilih peer dan tekan kirim.
+-4. Perangkat asing: penerima melihat dialog persetujuan (dengan
+-   fingerprint pengirim) sebelum file diterima. Perangkat trusted
+-   (sudah pairing) auto-accept. File masuk ke folder `MeshDrop`
+-   di Downloads (desktop) atau dokumen aplikasi (Android), kecuali
+-   folder terimanya diganti di bagian **Folder terima file** di
+-   halaman utama (mis. `D:\MeshDrop` di Windows; ada tombol cepatnya).
+-   Pilihan itu tersimpan permanen, berlaku langsung tanpa restart,
+-   foldernya dibuat otomatis bila belum ada, dan file lama tidak
+-   ikut dipindah. Tombol **Reset ke default** mengembalikannya ke
+-   Downloads.
+-5. **Pairing**: pilih peer, tekan **Pairing**, lalu masukkan kode 6
+-   digit yang tampil di pop-up peer (berlaku 5 menit, lalu hangus
+-   dan berganti otomatis selama sesi pairing belum selesai). Setelah pairing,
+-   fingerprint sertifikat peer terpinning dan kedua perangkat saling
+-   trusted.
+-6. Toggle **Live Clipboard Mesh** menyalakan sinkron clipboard teks/PNG.
+-   Default mati (opt-in) dan hanya berjalan antar perangkat trusted.
++2. Perangkat yang online muncul di daftar **Perangkat sekitar**.
++3. Drop file/folder ke area **Kirim file** (desktop), atau bagikan
++   file dari Share Sheet (Android). File tidak langsung terkirim:
++   semuanya masuk antrean **Siap dikirim** dulu. Periksa nama,
++   ukuran, dan totalnya; hapus entri yang tidak jadi dikirim dengan
++   tombol **x**, atau **Kosongkan** untuk mengosongkan antrean.
++   Pilih perangkat tujuan, lalu tekan **Kirim N file ke <nama>**.
++   Folder dikirim sebagai file-file terpisah dengan prefiks path
++   relatif pada namanya (`folder - sub - file.txt`), bukan sebagai
++   satu `.zip`.
++   Selama file masih di antrean, jangan memindahkan, mengubah, atau
++   menghapus file aslinya: antrean menunjuk file asli itu (tanpa
++   menyalinnya), dan kalau file aslinya hilang/berubah sebelum
++   tombol Kirim ditekan, pengiriman gagal dengan pesan yang
++   menyebut nama file-nya (nama dasar hasil sanitasi, tanpa path
++   mentah) dan antreannya dibiarkan utuh supaya entri bermasalah bisa
++   dihapus atau dimasukkan ulang. Menghapus entri dari antrean
++   tidak pernah menghapus file aslinya.
++4. Perangkat asing (belum pairing): penerima melihat dialog
++   persetujuan (dengan fingerprint pengirim) sebelum file diterima;
++   dialog itu kedaluwarsa dalam 60 detik bila tidak dijawab.
++   Perangkat trusted (sudah pairing) auto-accept. File masuk ke
++   folder `MeshDrop` di Downloads (desktop) atau dokumen aplikasi
++   (Android), kecuali folder terimanya diganti di **Pengaturan →
++   Folder terima file** (mis. `D:\MeshDrop` di Windows; ada tombol
++   cepatnya, path diketik manual). Pilihan itu tersimpan permanen,
++   berlaku langsung tanpa restart, foldernya dibuat otomatis bila
++   belum ada, dan file lama tidak ikut dipindah. Tombol **Reset ke
++   default** mengembalikannya ke Downloads. Selesai menerima di
++   desktop, tombol **Buka folder terima** membuka folder itu di
++   file manager.
++5. **Pairing**: pada kartu perangkat tujuan tekan tombol
++   **Pairing**, lalu masukkan kode 6 digit yang tampil di layar
++   perangkat itu (berlaku 5 menit, lalu hangus dan berganti
++   otomatis selama sesi pairing belum selesai). Setelah pairing,
++   fingerprint sertifikat perangkat itu terpinning dan kedua
++   perangkat saling trusted.
++6. Toggle **Sinkron clipboard** di **Pengaturan** menyalakan
++   sinkron clipboard teks/PNG. Default mati (opt-in) dan hanya
++   berjalan antar perangkat trusted.
++7. Transfer keluar yang sedang berjalan bisa dibatalkan dari panel
++   progres; panel progres bisa ditutup. Transfer masuk belum bisa
++   dibatalkan dari sisi penerima.
+ 
+ ## Menjalankan / membangun
+ 
+@@ -58,7 +81,7 @@
+ 
+ ## Build Windows lewat GitHub Actions (tanpa Visual Studio lokal)
+ 
+-Paket v0.2.6 membawa `.github/workflows/windows.yml`. Push isi paket
++Repo ini membawa `.github/workflows/windows.yml`. Push isi paket
+ ini ke repo GitHub (private boleh), lalu buka tab **Actions** — workflow
+ **Windows build** jalan otomatis saat push, atau jalankan manual lewat
+ **Run workflow**. Workflow itu men-generate scaffold `windows/` di
+@@ -68,6 +91,22 @@
+ hijau. Jadi laptop lokal tidak perlu Visual Studio untuk membuktikan
+ test + build Windows.
+ 
++## Catatan v0.2.8 (kandidat, belum rilis final)
++
++- UI dirombak mengikuti audit UX: drop/share selalu masuk antrean
++  review **Siap dikirim** dulu (tidak pernah langsung terkirim),
++  entri bisa dihapus satu-satu/**Kosongkan**, panel progres bisa
++  ditutup dan ada **Buka folder terima**, error lewat pesan bahasa
++  pengguna. Antrean `localPath` file nyata adalah referensi file
++  asli tanpa salinan staging (keputusan final opsi A); guard
++  staging dinormalisasi untuk path Windows.
++- Speed tahap A: satu `HttpClient` per sesi `send()` (keep-alive
++  untuk handshake+offer+semua upload, pinning tidak berubah).
++  Belum ada klaim lebih cepat sebelum CI hijau + benchmark.
++- Docs README/ARCHITECTURE diperbarui (Aoi). Status verifikasi:
++  belum `flutter analyze`/test/screenshot untuk kandidat ini —
++  menunggu CI; belum klaim UI final.
++
+ ## Catatan v0.2.7
+ 
+ - Setting **Folder terima file** di halaman utama: path bisa diganti
+@@ -101,18 +140,26 @@
+ ```
+ lib/
+   main.dart
+-  app/            UI radar/mesh, Riverpod provider, AppController (integrasi)
++  app/            AppController (integrasi), pending_queue (antrean
++                  review "Siap dikirim": referensi localPath vs
++                  staging), shell aplikasi
++  ui/             theme, screens (home), widgets (peer card, panel
++                  progres), dialogs (pairing), empty state, tile trusted
+   core/
+-    platform/     drag-drop, tray, share intent, identitas perangkat +
+-                  verifier ECDSA P-256 (Aoi)
+-    server/       LocalTransferServer shelf TLS + pairing (Roxy/Raphael)
++    platform/     drag-drop, tray, share intent, identitas perangkat,
++                  verifier ECDSA P-256, folder terima (receive_folder),
++                  dropped_content (snapshot referensi antrean)
++    server/       LocalTransferServer shelf TLS + pairing
++    errors/       userErrorMessage (pesan error bahasa pengguna)
+   features/
+-    discovery/    PeerDiscoveryService mDNS + UDP (Hana)
+-    pairing/      PairingService kode + TrustedDeviceStore (Hana)
+-    transfer/     FileTransferClient + model + keamanan (Roxy)
+-    clipboard/    ClipboardSyncManager + gerbang trusted + WS (Rio)
++    discovery/    PeerDiscoveryService mDNS + UDP
++    pairing/      PairingService kode + TrustedDeviceStore
++    transfer/     FileTransferClient + model + keamanan
++    clipboard/    ClipboardSyncManager + gerbang trusted + WS
+ test/             tes discovery, transfer, keamanan, pairing, verifier,
+-                  clipboard
++                  clipboard, folder terima, pesan error, antrean
++                  referensi (pending_queue_reference_test),
++                  widget UI v0.2.8 (ui_v028_widgets_test)
+ ```
+ 
+ Urutan start: identitas perangkat dimuat/dibuat di secure storage,
+@@ -120,7 +167,7 @@
+ baru discovery mengumumkan peer dengan port itu. ID perangkat adalah
+ UUID persisten; bukti kepercayaan adalah fingerprint sertifikat.
+ 
+-## Keamanan (v0.2.2, keputusan Matt 2026-12-16)
++## Keamanan (keputusan Matt 2026-12-16)
+ 
+ - Discovery LAN tidak terautentikasi; `Peer.id`/nama/IP hanya petunjuk,
+   bukan bukti kepercayaan. Identitas dibuktikan handshake
+@@ -146,25 +193,22 @@
+   clipboard background — sinkron dari Android andal hanya saat aplikasi
+   di foreground.
+ 
+-## Batasan integrasi v0.2.2
++## Batasan
+ 
+-- `flutter analyze` pertama di mesin Matt (v0.2.1) menemukan 32 issues
+-  (15 error): bentrok nama `VerifiedPeerIdentity`, API `cross_file` 0.4 /
+-  `desktop_drop` 0.9 (`XFile.name()` async, tanpa `path`/`mimeType`),
+-  `InterfaceAddress.address`/`broadcast` berupa String, dan
+-  `UnmodifiableUint8ListView` yang sudah dihapus Dart. Semua 32 ditangani
+-  di v0.2.2, tapi hasil analyze ulang + `flutter test`/compile dan
+-  handshake TLS asli belum terverifikasi: mesin tim belum punya
+-  Dart/Flutter SDK. Paket ini untuk review + verifikasi SDK di mesin
+-  Matt sebelum klaim final.
++- Kandidat v0.2.8 belum terverifikasi `flutter analyze`, test, dan
++  screenshot (mesin tim belum punya Dart/Flutter SDK); verifikasi
++  lewat CI setelah push, sebelum klaim UI/kecepatan final.
+ - Linux tanpa keyring/libsecret: secure storage gagal dan aplikasi
+   menolak mulai (fail-closed), bukan jatuh ke plaintext.
+-- Folder yang di-drop dikirim sebagai file-file terpisah dengan prefiks
+-  path relatif pada nama (`folder - sub - file.txt`), belum zip
+-  on-the-fly sebagai satu `.zip`.
+-- Tray tersedia (menu tampilkan/clipboard/keluar), tapi menyembunyikan
+-  jendela ke tray butuh `window_manager` yang belum dipasang; menu
+-  "Tampilkan jendela" saat ini hanya mencatat log.
++- Folder belum di-zip on-the-fly.
++- Tray tersedia (menu tampilkan/clipboard/keluar); klik tray dan
++  permintaan pairing membawa jendela ke depan lewat `window_manager`
++  (Windows/Linux). Menyembunyikan jendela ke tray saat tombol tutup
++  ditekan belum diklaim sebelum diverifikasi di perangkat.
++- File di antrean "Siap dikirim" menunjuk file aslinya tanpa disalin;
++  memindahkan/mengubah/menghapus file asli sebelum Kirim membuat
++  pengiriman gagal (antrean tetap utuh). File dari Share Sheet
++  Android ikut aturan ini di v0.2.8.
+ - Multicast lock Android: permission sudah ada; apakah
+   `bonsoir_android` memegang lock runtime-nya perlu dipastikan saat
+   pengujian perangkat nyata, kalau tidak perlu method channel kecil.
+diff -ruN a/docs/ARCHITECTURE.md b/docs/ARCHITECTURE.md
+--- a/docs/ARCHITECTURE.md	2026-12-17 10:47:30.614254609 +0000
++++ b/docs/ARCHITECTURE.md	2026-12-17 10:47:31.024438945 +0000
+@@ -1,22 +1,36 @@
+-# LAN File Drop & Clipboard Mesh — Kontrak Arsitektur Bersama
++# MeshDrop — Kontrak Arsitektur Bersama
+ 
+ Sumber brief: `project.txt` dari Matt di #announcements (2026-12-16).
+-Target: Flutter satu codebase untuk Windows, Linux, Android. Zero-config,
+-tanpa internet/login/input IP manual. Nama aplikasi final belum ditentukan
+-Matt; folder kerja sementara `lan-file-drop-mesh`.
++Nama aplikasi MeshDrop; nama paket Dart dan mDNS `_lanmesh._tcp`
++sengaja tetap demi kompatibilitas. Target: Flutter satu codebase
++untuk Windows, Linux, Android. Zero-config, tanpa internet/login/
++input IP manual.
+ 
+ ## Struktur folder (Feature-First Clean Architecture)
+ 
+ ```
+ lib/
++  main.dart
++  app/            AppController (integrasi), pending_queue (antrean
++                  review "Siap dikirim": referensi localPath vs
++                  staging), shell aplikasi
++  ui/             theme, screens (home), widgets (peer card, panel
++                  progres), dialogs (pairing), empty state, tile trusted
+   core/
+-    network/    # model bersama, konstanta protokol, util hash
+-    server/     # LocalTransferServer (shelf)
++    platform/     drag-drop, tray, share intent, identitas perangkat,
++                  verifier ECDSA P-256, folder terima (receive_folder),
++                  dropped_content (snapshot referensi antrean)
++    server/       LocalTransferServer shelf TLS + pairing
++    errors/       userErrorMessage (pesan error bahasa pengguna)
+   features/
+-    discovery/  # PeerDiscoveryService + model Peer
+-    transfer/   # FileTransferClient, sesi transfer, progress
+-    clipboard/  # ClipboardSyncManager
+-  app/          # UI radar/mesh, Riverpod providers, history log
++    discovery/    PeerDiscoveryService mDNS + UDP
++    pairing/      PairingService kode + TrustedDeviceStore
++    transfer/     FileTransferClient + model + keamanan
++    clipboard/    ClipboardSyncManager + gerbang trusted + WS
++test/             tes discovery, transfer, keamanan, pairing, verifier,
++                  clipboard, folder terima, pesan error, antrean
++                  referensi (pending_queue_reference_test),
++                  widget UI v0.2.8 (ui_v028_widgets_test)
+ ```
+ 
+ State management: `flutter_riverpod`. Kode Dart null-safe, strongly-typed,
+@@ -53,6 +67,12 @@
+ 
+ ### Server lokal (shelf + shelf_router + shelf_web_socket, port dinamis)
+ 
++Server ini TLS dengan pinning sertifikat hasil pairing (kontrak
++keamanan di bawah) — bukan HTTP polos. Streaming aktual: chunk
++kirim 1 MiB, `flush()` tiap 4 MiB di klien dan sink server; klien
++memakai satu `HttpClient` per sesi `send()` (keep-alive, pinning
++tidak berubah). Angka kecepatan tidak diklaim sebelum benchmark.
++
+ - `GET /health` → JSON model Peer perangkat ini.
+ - `POST /transfer/offer` → body manifest:
+   `{"fromId":"...","fromName":"...","files":[{"name":"a.pdf","size":123,"mime":"application/pdf"}]}`
+@@ -62,8 +82,67 @@
+   body raw binary di-stream langsung ke disk (jangan muat file utuh ke RAM,
+   harus aman untuk file multi-GB). Progress + kecepatan (MB/s) + ETA
+   dilaporkan lewat stream di sisi client dan server.
+-- Folder: di-zip on-the-fly sebagai stream di sisi pengirim, diterima
+-  sebagai satu file `.zip` (catat keputusan ini di README).
++- Folder: dikirim sebagai file-file terpisah dengan prefiks path
++  relatif pada nama (`folder - sub - file.txt`), bukan satu `.zip`;
++  zip on-the-fly adalah rencana, belum perilaku saat ini.
++
++### Folder terima
++
++Default `Downloads/MeshDrop` (desktop) / dokumen aplikasi
++(Android). Setting path manual di **Pengaturan → Folder terima
++file** tersimpan di `receive_folder.txt` folder support aplikasi,
++divalidasi bisa ditulis sebelum disimpan, berlaku langsung tanpa
++restart, folder dibuat otomatis, file lama tidak ikut dipindah.
++Bila folder tersimpan tidak bisa dipakai saat start, aplikasi
++fallback ke default + catatan Riwayat.
++
++### Antrean review "Siap dikirim" (v0.2.8, keputusan final opsi A)
++
++Drop/share tidak pernah langsung terkirim, termasuk saat perangkat
++tujuan sudah dipilih. Semua entri masuk antrean review
++"Siap dikirim" (`lib/app/pending_queue.dart`, murni `dart:io`);
++pengiriman hanya terjadi lewat tombol Kirim setelah pengguna
++memeriksa nama, ukuran, total, dan tujuan + status
++Terpercaya/Belum pairing. Entri bisa dihapus satu-satu (tombol x)
++atau dikosongkan seluruhnya (**Kosongkan**).
++
++- Entri dengan `localPath` yang menunjuk file nyata diantrekan
++  sebagai **referensi ke file asli, tanpa salinan staging** —
++  file besar tidak digandakan di disk sebelum Kirim. Ini berlaku
++  juga untuk entri Share Android yang membawa `localPath` file
++  nyata: di v0.2.8 share **tidak dipaksa staging** dan tidak ada
++  flag khusus. (Cek runtime smoke: bila path share terbukti
++  ephemeral di perangkat nyata, flag paksa staging khusus share
++  baru ditambahkan.)
++- Salinan staging hanya dibuat untuk entri **tanpa** `localPath`,
++  atau yang `localPath`-nya bukan file nyata. Folder staging
++  bahkan tidak dibuat bila semua entri adalah referensi. Bila
++  penyalinan staging gagal di tengah, salinan parsial batch itu
++  dihapus dan error diteruskan.
++- Ukuran + waktu ubah file asli dicatat sebagai snapshot saat
++  masuk antrean (`referenceSizeBytes`/`referenceModifiedAt`).
++  Sebelum Kirim, snapshot itu divalidasi: file asli yang hilang
++  atau berubah menggagalkan pengiriman secara jujur lewat
++  `userErrorMessage` (pesan menyebut nama file hasil sanitasi
++  nama dasar, mis. `File "hilang.txt" sudah tidak ada sejak masuk
++  antrean, ...`, tanpa path mentah),
++  dan antrean dibiarkan utuh supaya entri bermasalah bisa dihapus
++  atau dimasukkan ulang. Aplikasi tidak pernah diam-diam mengirim
++  isi yang berbeda dari yang direview.
++- Hapus per-entri, **Kosongkan**, dan bersih-bersih setelah Kirim
++  hanya boleh menyentuh path di bawah prefix/akar staging
++  aplikasi (guard `isStagingPath`). **File asli pengguna yang
++  direferensikan antrean tidak pernah dihapus aplikasi.**
++- Jalur ini dicakup `test/pending_queue_reference_test.dart`
++  (referensi tanpa salinan staging, staging untuk tanpa
++  `localPath`, `localPath` bukan file nyata jatuh ke staging,
++  hapus/Kosongkan tidak menyentuh file asli, validasi lolos,
++  hilang/berubah gagal jujur dengan nama file di pesan tanpa path
++  mentah, guard prefix, dan guard Windows: backslash, separator
++  campuran dua arah, beda kasus huruf, akar tanpa separator
++  penutup, `staging2` ditolak, keluar lewat `..` ditolak).
++- Kontrak ini tidak mengubah protokol/keamanan: TLS + pinning
++  tidak disentuh.
+ 
+ ### Clipboard mesh
+ 
+@@ -71,11 +150,12 @@
+   `{"type":"clipboard","kind":"text|png","sha256":"...","fromId":"...","data":"base64-untuk-png-atau-teks"}`
+ - SHA-256 isi konten wajib dicek sebelum menerapkan/menyebarkan ulang,
+   supaya tidak terjadi loop sinkronisasi tak berujung.
+-- Ada toggle "Live Clipboard Mesh" di UI; mati = tidak kirim/terima.
++- Ada toggle "Sinkron clipboard" di UI (Pengaturan); mati = tidak kirim/terima.
+ 
+ ### Platform
+ 
+-- Desktop: `desktop_drop` (drag-drop file+folder), `tray_manager`.
++- Desktop: `desktop_drop` (drag-drop file+folder), `tray_manager`,
++  `window_manager` (bawa jendela ke depan dari tray/pairing).
+ - Android: `receive_sharing_intent` (Share Sheet), multicast lock +
+   permission di `AndroidManifest.xml`.
+ - Clipboard lintas platform: `super_clipboard`.
+@@ -84,6 +164,12 @@
+ 
+ ## Pembagian kerja
+ 
++> **Catatan historis (brief awal, 2026-12-16).** Pembagian kerja di
++> bawah ini adalah penugasan awal tim dan sudah tidak berlaku sebagai
++> penugasan aktif; pembagian sekarang mengikuti arahan terbaru di
++> channel tim. Bagian ini dipertahankan sebagai riwayat, bukan
++> dihapus diam-diam.
++
+ - Raphael (ketua): kerangka proyek, `pubspec.yaml`, struktur folder,
+   model/kontrak bersama, UI radar/mesh + Riverpod, integrasi & review final.
+ - Hana (wakil): `PeerDiscoveryService` (bonsoir + UDP fallback + heartbeat).
+@@ -150,7 +236,7 @@
+   tidak pernah di-rename jadi file final.
+ 
+ ### Clipboard
+-- Mati secara default (opt-in lewat toggle "Live Clipboard Mesh").
++- Mati secara default (opt-in lewat toggle "Sinkron clipboard").
+ - Hanya berjalan antar trusted devices yang sudah pairing, di atas
+   WSS ter-pin. Toggle mati atau peer tidak trusted = tidak kirim dan
+   tidak terima, tanpa pengecualian.
+diff -ruN a/lib/app/app_controller.dart b/lib/app/app_controller.dart
+--- a/lib/app/app_controller.dart	2026-12-17 10:47:30.508254611 +0000
++++ b/lib/app/app_controller.dart	2026-12-17 10:47:30.947388681 +0000
+@@ -32,6 +32,7 @@
+ import '../features/transfer/file_transfer_client.dart';
+ import '../features/transfer/transfer_models.dart';
+ import '../features/transfer/transfer_security.dart';
++import 'pending_queue.dart';
+ 
+ /// Trusted-device list persisted in platform secure storage as one
+ /// JSON string (atomic single write, per Aoi/Hana integration notes).
+@@ -483,7 +484,7 @@
+       }
+ 
+       status = 'Online sebagai $deviceName (port $serverPort)';
+-      _addLog('Siap. Pilih peer, lalu drop file ke area radar untuk kirim.');
++      _addLog('Siap. Drop file ke area Kirim file, periksa antrean "Siap dikirim", lalu pilih perangkat tujuan dan tekan Kirim.');
+       notifyListeners();
+     } catch (error) {
+       status = 'Gagal mulai: $error';
+@@ -531,97 +532,114 @@
+     notifyListeners();
+   }
+ 
+-  /// Drop desktop / Share Sheet Android masuk sini. Bila peer sudah
+-  /// dipilih langsung dikirim; bila belum, ditahan sebagai antrean.
++  /// Akar folder staging antrean di app-support. Hanya path di
++  /// bawah akar ini yang boleh dihapus aplikasi; file asli entri
++  /// referensi tidak pernah disentuh (guard di [PendingQueue]).
++  Future<String> _stagingRoot() async {
++    final supportDir = await getApplicationSupportDirectory();
++    // Separator platform (bukan '/' paksa): di Windows path
++    // app-support ber-'\', dan guard staging membandingkan
++    // prefix — PendingQueue.isStagingPath juga menormalisasi
++    // separator sebagai pengaman kedua.
++    final sep = Platform.pathSeparator;
++    return '${supportDir.path}${sep}staging$sep';
++  }
++
++  /// Drop desktop / Share Sheet Android masuk sini.
++  ///
++  /// v0.2.8 (P0 audit UX Aoi, disetujui Raphael): drop TIDAK pernah
++  /// langsung terkirim, termasuk bila peer sudah dipilih. Semua
++  /// entri masuk antrean "Siap dikirim" dulu supaya pengguna bisa
++  /// memeriksa nama/ukuran/tujuan dan menghapus entri yang salah;
++  /// pengiriman hanya terjadi lewat [sendPendingToSelected] dari
++  /// tombol eksplisit. Satu perilaku untuk semua drop, tidak ada
++  /// lagi jalur diam-diam terkirim.
++  ///
++  /// Keputusan final Raphael (opsi A): entri yang punya `localPath`
++  /// diantrekan sebagai referensi file asli, TIDAK disalin ke
++  /// staging — file besar tidak digandakan di disk sebelum Kirim.
++  /// Staging hanya untuk entri tanpa `localPath`. File asli yang
++  /// hilang/berubah sebelum Kirim digagalkan jujur di
++  /// [sendPendingToSelected] lewat `userErrorMessage`.
+   Future<void> handleIncomingEntries(List<DroppedEntry> entries) async {
++    if (entries.isEmpty) return;
++    // Drop berikutnya menambah antrean, bukan menimpa yang lama
++    // (catatan Aoi v0.1.1).
++    final queued = await PendingQueue.queueEntries(
++      entries,
++      stagingRoot: await _stagingRoot(),
++    );
++    pendingEntries = [...pendingEntries, ...queued];
+     final peer = selectedPeer;
+-    if (peer == null) {
+-      // Akses desktop_drop 0.9.x lepas setelah onDrop selesai (Aoi):
+-      // salin ke staging milik aplikasi selagi handler masih aktif,
+-      // jangan antrekan openRead mentah.
+-      // Drop berikutnya menambah antrean, bukan menimpa yang lama
+-      // (catatan Aoi v0.1.1).
+-      final staged = await _stageEntries(entries);
+-      pendingEntries = [...pendingEntries, ...staged];
+-      _addLog('${pendingEntries.length} file menunggu — '
+-          'pilih peer tujuan dulu.');
+-      notifyListeners();
+-      return;
+-    }
+-    await sendEntries(peer, entries);
++    _addLog(peer == null
++        ? '${pendingEntries.length} file siap dikirim — '
++            'periksa antreannya, lalu pilih perangkat tujuan.'
++        : '${pendingEntries.length} file siap dikirim ke ${peer.name} — '
++            'periksa antreannya, lalu tekan Kirim.');
++    notifyListeners();
+   }
+ 
+-  Future<List<DroppedEntry>> _stageEntries(List<DroppedEntry> entries) async {
+-    final supportDir = await getApplicationSupportDirectory();
+-    final staging = Directory(
+-        '${supportDir.path}/staging/${DateTime.now().millisecondsSinceEpoch}');
+-    await staging.create(recursive: true);
+-    final staged = <DroppedEntry>[];
+-    var index = 0;
+-    try {
+-    for (final entry in entries) {
+-      final safeName = entry.name.replaceAll(RegExp(r'[/\\]'), '_');
+-      final file = File('${staging.path}/${index++}_$safeName');
+-      final sink = file.openWrite();
+-      try {
+-        await sink.addStream(entry.openRead());
+-      } finally {
+-        await sink.close();
+-      }
+-      staged.add(DroppedEntry(
+-        name: entry.name,
+-        relativePath: entry.relativePath,
+-        mimeType: entry.mimeType,
+-        sizeBytes: await file.length(),
+-        localPath: file.path,
+-        openRead: file.openRead,
+-      ));
+-    }
+-    } catch (_) {
+-      // Staging gagal di tengah: jangan tinggalkan salinan parsial,
+-      // termasuk file yang sedang disalin dan belum masuk daftar.
+-      try {
+-        await staging.delete(recursive: true);
+-      } catch (_) {}
+-      rethrow;
+-    }
+-    return staged;
++  /// Hapus satu entri dari antrean "Siap dikirim" (tombol x per
++  /// file). Salinan staging entri itu saja yang dihapus; file asli
++  /// entri referensi dan entri lain dari drop yang sama tidak
++  /// disentuh.
++  Future<void> removePendingEntry(DroppedEntry entry) async {
++    final index = pendingEntries.indexWhere((e) => identical(e, entry));
++    if (index < 0) return;
++    pendingEntries = [...pendingEntries]..removeAt(index);
++    notifyListeners();
++    await PendingQueue.deleteQueuedEntryFile(
++      entry,
++      stagingRoot: await _stagingRoot(),
++    );
+   }
+ 
+-  /// Hapus folder staging milik entri antrean (salinan di app-support).
+-  /// Hanya path di bawah folder staging aplikasi yang disentuh; entri
+-  /// non-staging (kirim langsung) tidak punya localPath staging.
+-  Future<void> _deleteStagingDirs(List<DroppedEntry> entries) async {
+-    final supportDir = await getApplicationSupportDirectory();
+-    final stagingRoot = '${supportDir.path}/staging/';
+-    final dirs = <String>{};
+-    for (final entry in entries) {
+-      final path = entry.localPath;
+-      if (path != null && path.startsWith(stagingRoot)) {
+-        dirs.add(File(path).parent.path);
+-      }
+-    }
+-    for (final dir in dirs) {
+-      try {
+-        await Directory(dir).delete(recursive: true);
+-      } catch (_) {
+-        // Best-effort: file mungkin sudah terhapus; jangan gagalkan kirim.
+-      }
+-    }
++  /// Kosongkan seluruh antrean "Siap dikirim". Salinan staging
++  /// dihapus; file asli entri referensi tidak disentuh.
++  Future<void> clearPendingEntries() async {
++    if (pendingEntries.isEmpty) return;
++    final entries = pendingEntries;
++    pendingEntries = const [];
++    notifyListeners();
++    await PendingQueue.deleteQueuedEntryFiles(
++      entries,
++      stagingRoot: await _stagingRoot(),
++    );
+   }
+ 
+   Future<void> sendPendingToSelected() async {
+     final peer = selectedPeer;
+     if (peer == null || pendingEntries.isEmpty) return;
+     final entries = pendingEntries;
++    final stagingRoot = await _stagingRoot();
++    try {
++      // Entri referensi membaca file asli saat Kirim: pastikan file
++      // itu masih ada dan sama dengan yang direview di antrean.
++      // Kalau hilang/berubah, gagal jujur dan antrean dibiarkan
++      // utuh supaya pengguna bisa menghapus/memasang ulang entri
++      // yang bermasalah — jangan diam-diam kirim isi lain.
++      await PendingQueue.validateReferences(
++        entries,
++        stagingRoot: stagingRoot,
++      );
++    } catch (error) {
++      _addLog('Kirim ke ${peer.name} gagal: '
++          '${userErrorMessage(error, action: 'mengirim')}');
++      notifyListeners();
++      return;
++    }
+     pendingEntries = const [];
+     notifyListeners();
+     try {
+       await sendEntries(peer, entries);
+     } finally {
+       // Sukses maupun gagal, salinan staging tidak boleh tertinggal
+-      // (catatan Rio v0.1.1).
+-      await _deleteStagingDirs(entries);
++      // (catatan Rio v0.1.1). File asli entri referensi tidak
++      // disentuh (guard prefix staging di PendingQueue).
++      await PendingQueue.deleteQueuedEntryFiles(
++        entries,
++        stagingRoot: stagingRoot,
++      );
+     }
+   }
+ 
+diff -ruN a/lib/app/pending_queue.dart b/lib/app/pending_queue.dart
+--- a/lib/app/pending_queue.dart	1970-01-01 00:00:00.000000000 +0000
++++ b/lib/app/pending_queue.dart	2026-12-17 10:47:30.947577014 +0000
+@@ -0,0 +1,256 @@
++import 'dart:io';
++
++import '../core/platform/dropped_content.dart';
++
++/// Antrean review "Siap dikirim" (v0.2.8, keputusan final Raphael
++/// opsi A): entri yang punya `localPath` diantrekan sebagai referensi
++/// ke file asli — TIDAK disalin ke staging — supaya file besar tidak
++/// digandakan di disk sebelum tombol Kirim ditekan. Salinan staging
++/// hanya dibuat untuk entri tanpa `localPath` (akses drop/share-nya
++/// berumur pendek, jadi isinya harus diamankan selagi callback masih
++/// aktif).
++///
++/// Murni `dart:io` (tanpa Flutter) supaya jalur referensi/staging,
++/// guard hapus, dan validasi sebelum Kirim bisa diuji unit dengan
++/// folder sementara. `AppController` hanya menyediakan akar staging
++/// (app-support) dan menampilkan hasilnya.
++///
++/// Aturan keamanan yang tidak boleh dilanggar di sini: hapus satu
++/// entri / Kosongkan / bersih-bersih setelah Kirim hanya boleh
++/// menyentuh path di bawah akar staging aplikasi. File asli pengguna
++/// yang direferensikan antrean tidak pernah dihapus aplikasi.
++class PendingQueue {
++  PendingQueue._();
++
++  /// True bila [path] adalah salinan staging milik aplikasi, yaitu
++  /// berada di bawah [stagingRoot] (mis. `<app-support>/staging/`).
++  /// Guard ini yang membedakan salinan staging (boleh dihapus) dari
++  /// file asli pengguna (tidak boleh disentuh).
++  ///
++  /// Separator dinormalisasi dulu di kedua sisi: di Windows akar
++  /// staging dibangun dari `supportDir.path` yang memakai `\`,
++  /// sedangkan potongan yang ditambahkan kode memakai `/` (dan
++  /// sebaliknya `File.path` hasil staging bisa ber-`\` semua).
++  /// Tanpa normalisasi, `startsWith` gagal mengenali salinan
++  /// staging Windows sehingga salinannya tidak terhapus dan baru
++  /// bersih oleh sweep 24 jam.
++  static bool isStagingPath(String? path, String stagingRoot) {
++    if (path == null || path.isEmpty || stagingRoot.isEmpty) {
++      return false;
++    }
++    // Path Windows tidak peka huruf besar/kecil; path POSIX peka.
++    // Samakan kasus hanya bila salah satu sisi tampak Windows
++    // (drive letter atau backslash), supaya folder POSIX yang
++    // namanya beda kasus tetap dianggap folder lain.
++    final windowsLike = _looksWindows(path) || _looksWindows(stagingRoot);
++    final normalizedPath = _normalizeForGuard(path, windowsLike);
++    final normalizedRoot = _normalizeForGuard(stagingRoot, windowsLike);
++    if (normalizedRoot.isEmpty) return false;
++    // Wajib ada '/' sesudah akar: folder saudara seperti
++    // `staging2/...` bukan staging, dan akar itu sendiri bukan
++    // salinan yang boleh dihapus lewat guard ini.
++    return normalizedPath.startsWith('$normalizedRoot/');
++  }
++
++  static bool _looksWindows(String path) =>
++      path.contains(r'\') || RegExp(r'^[a-zA-Z]:').hasMatch(path);
++
++  /// Bentuk kanonis [path] untuk perbandingan guard: `\` jadi `/`,
++  /// segmen kosong/`.` dibuang, `..` dilipat secara leksikal
++  /// (supaya `staging/../asli/file` tidak lolos sebagai staging).
++  static String _normalizeForGuard(String path, bool windowsLike) {
++    final segments = <String>[];
++    for (final segment in path.replaceAll(r'\', '/').split('/')) {
++      if (segment.isEmpty || segment == '.') continue;
++      if (segment == '..') {
++        if (segments.isNotEmpty && segments.last != '..') {
++          // Jangan melipat melewati drive letter (`C:`).
++          if (!RegExp(r'^[a-zA-Z]:$').hasMatch(segments.last)) {
++            segments.removeLast();
++          }
++        } else {
++          segments.add(segment);
++        }
++        continue;
++      }
++      segments.add(segment);
++    }
++    final joined = segments.join('/');
++    return windowsLike ? joined.toLowerCase() : joined;
++  }
++
++  /// Masukkan [entries] ke antrean review.
++  ///
++  /// - Entri dengan `localPath` yang menunjuk file nyata: diantrekan
++  ///   sebagai referensi path asli, tanpa salinan apa pun. Ukuran dan
++  ///   waktu ubah file dicatat sebagai snapshot untuk validasi
++  ///   sebelum Kirim ([validateReferences]).
++  /// - Entri tanpa `localPath` (atau path-nya bukan file nyata):
++  ///   isinya disalin ke folder staging baru di bawah [stagingRoot],
++  ///   seperti sebelumnya. Folder staging hanya dibuat bila memang
++  ///   ada entri yang membutuhkannya.
++  ///
++  /// Bila penyalinan staging gagal di tengah, salinan parsial batch
++  /// ini dihapus dan error diteruskan; entri referensi tidak
++  /// meninggalkan apa pun di disk.
++  static Future<List<DroppedEntry>> queueEntries(
++    List<DroppedEntry> entries, {
++    required String stagingRoot,
++  }) async {
++    final queued = <DroppedEntry>[];
++    Directory? staging;
++    var index = 0;
++    try {
++      for (final entry in entries) {
++        final reference = await _referenceEntry(entry);
++        if (reference != null) {
++          queued.add(reference);
++          continue;
++        }
++        staging ??= await _createStagingDir(stagingRoot);
++        final safeName = entry.name.replaceAll(RegExp(r'[/\\]'), '_');
++        final file = File('${staging.path}/${index++}_$safeName');
++        final sink = file.openWrite();
++        try {
++          await sink.addStream(entry.openRead());
++        } finally {
++          await sink.close();
++        }
++        queued.add(DroppedEntry(
++          name: entry.name,
++          relativePath: entry.relativePath,
++          mimeType: entry.mimeType,
++          sizeBytes: await file.length(),
++          localPath: file.path,
++          openRead: file.openRead,
++        ));
++      }
++    } catch (_) {
++      // Staging gagal di tengah: jangan tinggalkan salinan parsial,
++      // termasuk file yang sedang disalin dan belum masuk daftar.
++      final partialStaging = staging;
++      if (partialStaging != null) {
++        try {
++          await partialStaging.delete(recursive: true);
++        } catch (_) {}
++      }
++      rethrow;
++    }
++    return queued;
++  }
++
++  /// Entri referensi untuk [entry] bila `localPath`-nya menunjuk file
++  /// nyata; null bila entri harus lewat staging.
++  static Future<DroppedEntry?> _referenceEntry(DroppedEntry entry) async {
++    final path = entry.localPath;
++    if (path == null || path.isEmpty) return null;
++    final file = File(path);
++    final stat = await file.stat();
++    if (stat.type != FileSystemEntityType.file) return null;
++    return DroppedEntry(
++      name: entry.name,
++      relativePath: entry.relativePath,
++      mimeType: entry.mimeType,
++      sizeBytes: stat.size,
++      localPath: path,
++      referenceSizeBytes: stat.size,
++      referenceModifiedAt: stat.modified,
++      // Baca file asli saat Kirim, bukan stream drop yang aksesnya
++      // sudah lepas setelah onDrop selesai.
++      openRead: file.openRead,
++    );
++  }
++
++  static Future<Directory> _createStagingDir(String stagingRoot) async {
++    final root = stagingRoot.endsWith('/') || stagingRoot.endsWith(r'\')
++        ? stagingRoot
++        : '$stagingRoot${Platform.pathSeparator}';
++    final staging = Directory(
++        '$root${DateTime.now().millisecondsSinceEpoch}');
++    await staging.create(recursive: true);
++    return staging;
++  }
++
++  /// Periksa entri referensi sebelum Kirim: file asli masih ada dan
++  /// belum berubah (ukuran + waktu ubah sama dengan snapshot saat
++  /// masuk antrean). Entri staging dilewati — salinannya milik
++  /// aplikasi dan tidak berubah dari luar.
++  ///
++  /// Melempar [FileSystemException] dengan frasa "antrean" supaya
++  /// `userErrorMessage` memetakannya ke pesan jujur untuk pengguna
++  /// (file hilang/berubah, periksa antrean, coba lagi) alih-alih
++  /// diam-diam mengirim isi yang berbeda dari yang direview.
++  static Future<void> validateReferences(
++    List<DroppedEntry> entries, {
++    required String stagingRoot,
++  }) async {
++    for (final entry in entries) {
++      final path = entry.localPath;
++      if (path == null || isStagingPath(path, stagingRoot)) continue;
++      if (entry.referenceSizeBytes == null &&
++          entry.referenceModifiedAt == null) {
++        continue;
++      }
++      final stat = await File(path).stat();
++      if (stat.type != FileSystemEntityType.file) {
++        throw FileSystemException(
++          'File asli "${entry.name}" sudah tidak ada sejak masuk '
++          'antrean',
++          path,
++        );
++      }
++      if (stat.size != entry.referenceSizeBytes ||
++          stat.modified != entry.referenceModifiedAt) {
++        throw FileSystemException(
++          'File asli "${entry.name}" berubah sejak masuk antrean',
++          path,
++        );
++      }
++    }
++  }
++
++  /// Hapus salinan staging satu entri (tombol x per file), lalu
++  /// folder staging-nya bila sudah kosong. Entri referensi: file
++  /// asli pengguna TIDAK disentuh sama sekali.
++  static Future<void> deleteQueuedEntryFile(
++    DroppedEntry entry, {
++    required String stagingRoot,
++  }) async {
++    final path = entry.localPath;
++    if (!isStagingPath(path, stagingRoot)) return;
++    try {
++      final file = File(path!);
++      if (await file.exists()) await file.delete();
++      final dir = file.parent;
++      if (await dir.exists() && await dir.list().isEmpty) {
++        await dir.delete();
++      }
++    } catch (_) {
++      // Best-effort: jangan gagalkan penghapusan antrean.
++    }
++  }
++
++  /// Hapus folder staging milik [entries] (Kosongkan antrean, atau
++  /// bersih-bersih setelah Kirim sukses/gagal). Hanya path di bawah
++  /// akar staging yang disentuh; file asli entri referensi aman.
++  static Future<void> deleteQueuedEntryFiles(
++    List<DroppedEntry> entries, {
++    required String stagingRoot,
++  }) async {
++    final dirs = <String>{};
++    for (final entry in entries) {
++      final path = entry.localPath;
++      if (isStagingPath(path, stagingRoot)) {
++        dirs.add(File(path!).parent.path);
++      }
++    }
++    for (final dir in dirs) {
++      try {
++        await Directory(dir).delete(recursive: true);
++      } catch (_) {
++        // Best-effort: file mungkin sudah terhapus; jangan gagalkan
++        // pengosongan antrean / pengiriman.
++      }
++    }
++  }
++}
+diff -ruN a/lib/core/errors/user_error_message.dart b/lib/core/errors/user_error_message.dart
+--- a/lib/core/errors/user_error_message.dart	2026-12-17 10:47:30.497254612 +0000
++++ b/lib/core/errors/user_error_message.dart	2026-12-17 10:47:30.946740138 +0000
+@@ -58,6 +58,26 @@
+         'Periksa Wi-Fi yang sama dan izin Windows Firewall, lalu coba lagi.';
+   }
+   if (error is FileSystemException) {
++    // Entri referensi antrean review (v0.2.8 opsi A): file asli
++    // hilang/berubah selagi menunggu tombol Kirim. Pesannya harus
++    // jujur soal itu, tanpa membocorkan path asli pengguna.
++    final message = error.message.toLowerCase();
++    if (message.contains('sejak masuk antrean')) {
++      // Sebut nama file bermasalahnya (dari pesan validasi
++      // PendingQueue) supaya pengguna tahu entri mana yang harus
++      // dihapus/dimasukkan ulang — nama saja, tanpa path mentah.
++      final name = _queueEntryName(error.message);
++      final subject =
++          name == null ? 'Ada file di antrean yang' : 'File "$name"';
++      return message.contains('berubah')
++          ? '$subject berubah sejak masuk antrean, '
++              'jadi kiriman dihentikan. Periksa antreannya, lalu '
++              'masukkan ulang file itu dan coba lagi.'
++          : '$subject sudah tidak ada sejak masuk '
++              'antrean, jadi kiriman dihentikan. Periksa '
++              'antreannya, hapus file itu atau masukkan ulang, '
++              'lalu coba lagi.';
++    }
+     return 'File tidak bisa dibaca atau ditulis. '
+         'Periksa file masih ada, tidak sedang dipakai aplikasi lain, '
+         'dan ruang penyimpanan cukup.';
+@@ -109,3 +129,17 @@
+   return 'Gagal $action. Coba lagi; bila tetap gagal, '
+       'mulai ulang MeshDrop di kedua perangkat.';
+ }
++
++/// Nama file dari pesan validasi antrean `PendingQueue`
++/// (`File asli "<nama>" ...`), dibersihkan jadi nama dasar saja:
++/// potongan path apa pun dibuang supaya pesan pengguna tidak
++/// pernah memuat path mentah. Null bila tidak ada nama yang aman.
++String? _queueEntryName(String message) {
++  final match = RegExp(r'"([^"]+)"').firstMatch(message);
++  if (match == null) return null;
++  final base = match.group(1)!.split(RegExp(r'[/\\]')).last.trim();
++  if (base.isEmpty || base.contains('\n') || base.contains('\r')) {
++    return null;
++  }
++  return base.length <= 80 ? base : '${base.substring(0, 77)}...';
++}
+diff -ruN a/lib/core/platform/dropped_content.dart b/lib/core/platform/dropped_content.dart
+--- a/lib/core/platform/dropped_content.dart	2026-12-17 10:47:30.447472269 +0000
++++ b/lib/core/platform/dropped_content.dart	2026-12-17 10:47:30.946406798 +0000
+@@ -8,6 +8,15 @@
+ /// akses provider setelah `onDrop` selesai). Lapisan transfer wajib
+ /// mengonsumsi stream di dalam jendela itu atau menyalin ke storage milik
+ /// aplikasi terlebih dahulu.
++///
++/// v0.2.8 (keputusan final Raphael, opsi A): entri antrean review yang
++/// punya [localPath] TIDAK disalin ke staging — antrean menyimpan
++/// referensi ke file asli ([openRead] membaca path asli saat Kirim),
++/// supaya file besar tidak digandakan di disk sebelum dikirim. Staging
++/// hanya untuk entri tanpa [localPath]. Konsekuensinya file asli bisa
++/// hilang/berubah selagi menunggu di antrean; itu dideteksi lewat
++/// snapshot [referenceSizeBytes]/[referenceModifiedAt] dan digagalkan
++/// secara jujur sebelum Kirim, bukan diam-diam mengirim isi lain.
+ class DroppedEntry {
+   const DroppedEntry({
+     required this.name,
+@@ -16,6 +25,8 @@
+     required this.openRead,
+     this.sizeBytes,
+     this.localPath,
++    this.referenceSizeBytes,
++    this.referenceModifiedAt,
+   });
+ 
+   /// Nama file saja, mis. `laporan.pdf`.
+@@ -35,8 +46,18 @@
+ 
+   /// Path lokal bila platform menyediakannya (boleh null, mis. Android
+   /// scoped storage). Jangan jadikan satu-satunya cara membaca.
++  /// Untuk entri antrean: path asli pengguna (referensi, tidak boleh
++  /// dihapus aplikasi) atau path salinan staging milik aplikasi.
+   final String? localPath;
+ 
++  /// Snapshot ukuran file asli saat entri referensi masuk antrean.
++  /// Null untuk entri staging / entri yang belum diantrekan.
++  final int? referenceSizeBytes;
++
++  /// Snapshot waktu ubah file asli saat entri referensi masuk antrean.
++  /// Null untuk entri staging / entri yang belum diantrekan.
++  final DateTime? referenceModifiedAt;
++
+   /// Stream isi file. Wajib streaming, jangan muat utuh ke RAM
+   /// (target: aman file multi-GB).
+   final Stream<List<int>> Function() openRead;
+diff -ruN a/lib/core/platform/tray_service.dart b/lib/core/platform/tray_service.dart
+--- a/lib/core/platform/tray_service.dart	2026-12-17 10:47:30.465254612 +0000
++++ b/lib/core/platform/tray_service.dart	2026-12-17 10:47:30.920089984 +0000
+@@ -109,9 +109,8 @@
+   }
+ 
+   /// Tandai ada permintaan pairing masuk lewat tooltip tray
+-  /// (Poin 3). Membawa jendela ke depan belum bisa: window_manager
+-  /// belum terpasang di pubspec v0.2.5, jadi ini tanda yang jujur
+-  /// sampai integrasi window selesai (Raphael/Rio).
++  /// (Poin 3); jendela dibawa ke depan lewat `window_manager`
++  /// oleh AppController (bringWindowToFront).
+   void notifyPairingRequest(String deviceName) {
+     _trayIcon?.setTooltip(
+       'MeshDrop — $deviceName minta pairing, buka aplikasi',
+diff -ruN a/lib/features/transfer/file_transfer_client.dart b/lib/features/transfer/file_transfer_client.dart
+--- a/lib/features/transfer/file_transfer_client.dart	2026-12-17 10:47:30.391254614 +0000
++++ b/lib/features/transfer/file_transfer_client.dart	2026-12-17 10:47:30.844297086 +0000
+@@ -238,10 +238,53 @@
+     if (sources.isEmpty) {
+       throw const TransferException('nothing to send');
+     }
++    // v0.2.8 speed: ONE HttpClient for the whole session
++    // (handshake + offer + every upload) so the pinned TLS
++    // connection is reused via HTTP keep-alive instead of paying
++    // a TCP + TLS handshake (and certificate pin check) per file.
++    // All helpers below fully read their response bodies, which is
++    // what makes the pooled connection reusable. The client is
++    // scoped to this send() call and this peer's pin, and is
++    // force-closed when the session ends, errors, or is cancelled,
++    // so no connection outlives the session it was pinned for.
++    final client = _newClient(
++      expectedTlsFingerprint: expectedTlsFingerprint,
++      onUnpinnedServerCertificate: onUnpinnedServerCertificate,
++    );
++    try {
++      yield* _sendSession(
++        client: client,
++        host: host,
++        port: port,
++        sources: sources,
++        expectedTlsFingerprint: expectedTlsFingerprint,
++        onUnpinnedServerCertificate: onUnpinnedServerCertificate,
++        expectedReceiverFingerprint: expectedReceiverFingerprint,
++        cancelToken: cancelToken,
++      );
++    } finally {
++      client.close(force: true);
++    }
++  }
++
++  Stream<TransferProgress> _sendSession({
++    required HttpClient client,
++    required String host,
++    required int port,
++    required List<TransferSource> sources,
++    String? expectedTlsFingerprint,
++    UnpinnedCertificateCallback? onUnpinnedServerCertificate,
++    String? expectedReceiverFingerprint,
++    TransferCancelToken? cancelToken,
++  }) async* {
++    if (sources.isEmpty) {
++      throw const TransferException('nothing to send');
++    }
+     // Fail closed BEFORE the first progress event: a send that can
+     // never dial (no pin, no first-contact callback) must surface as
+     // an error, not as an 'offering' snapshot followed by an error.
+-    // _newClient re-checks this per request as defense in depth.
++    // _newClient already enforced this for the session client;
++    // re-checked here as defense in depth.
+     if (!allowPlaintextForTests &&
+         expectedTlsFingerprint == null &&
+         onUnpinnedServerCertificate == null) {
+@@ -295,10 +338,9 @@
+     // Handshake before any file data: single-use nonce from the
+     // receiver, signature binding receiver + nonce + manifest hash.
+     final handshake = await _postHandshake(
++      client,
+       host,
+       port,
+-      expectedTlsFingerprint: expectedTlsFingerprint,
+-      onUnpinnedServerCertificate: onUnpinnedServerCertificate,
+     );
+     final receiverFingerprint =
+         normalizeFingerprint(handshake.serverFingerprint);
+@@ -329,11 +371,10 @@
+       signatureBase64: base64.encode(signature),
+     );
+     final result = await _postOffer(
++      client,
+       host,
+       port,
+       offer,
+-      expectedTlsFingerprint: expectedTlsFingerprint,
+-      onUnpinnedServerCertificate: onUnpinnedServerCertificate,
+     );
+     if (!result.accepted ||
+         result.sessionToken == null ||
+@@ -355,6 +396,7 @@
+       }
+       var fileSent = 0;
+       await for (final sent in _uploadOne(
++        client: client,
+         host: host,
+         port: port,
+         token: token,
+@@ -362,8 +404,6 @@
+         uploadNonce: uploadNonce,
+         source: sources[i],
+         size: sizes[i],
+-        expectedTlsFingerprint: expectedTlsFingerprint,
+-        onUnpinnedServerCertificate: onUnpinnedServerCertificate,
+         cancelToken: cancelToken,
+       )) {
+         fileSent = sent;
+@@ -387,15 +427,10 @@
+   }
+ 
+   Future<({String nonce, String serverFingerprint})> _postHandshake(
++    HttpClient client,
+     String host,
+-    int port, {
+-    String? expectedTlsFingerprint,
+-    UnpinnedCertificateCallback? onUnpinnedServerCertificate,
+-  }) async {
+-    final client = _newClient(
+-      expectedTlsFingerprint: expectedTlsFingerprint,
+-      onUnpinnedServerCertificate: onUnpinnedServerCertificate,
+-    );
++    int port,
++  ) async {
+     try {
+       final request =
+           await client.postUrl(_uri(host, port, '/peer/handshake'));
+@@ -417,22 +452,15 @@
+       );
+     } on SocketException catch (e) {
+       throw TransferException('cannot reach peer $host:$port (${e.message})');
+-    } finally {
+-      client.close(force: true);
+     }
+   }
+ 
+   Future<TransferOfferResult> _postOffer(
++    HttpClient client,
+     String host,
+     int port,
+-    TransferOffer offer, {
+-    String? expectedTlsFingerprint,
+-    UnpinnedCertificateCallback? onUnpinnedServerCertificate,
+-  }) async {
+-    final client = _newClient(
+-      expectedTlsFingerprint: expectedTlsFingerprint,
+-      onUnpinnedServerCertificate: onUnpinnedServerCertificate,
+-    );
++    TransferOffer offer,
++  ) async {
+     try {
+       final request =
+           await client.postUrl(_uri(host, port, '/transfer/offer'));
+@@ -453,13 +481,12 @@
+       return result;
+     } on SocketException catch (e) {
+       throw TransferException('cannot reach peer $host:$port (${e.message})');
+-    } finally {
+-      client.close(force: true);
+     }
+   }
+ 
+   /// Streams one file; yields cumulative bytes sent for this file.
+   Stream<int> _uploadOne({
++    required HttpClient client,
+     required String host,
+     required int port,
+     required String token,
+@@ -467,8 +494,6 @@
+     required String uploadNonce,
+     required TransferSource source,
+     required int size,
+-    String? expectedTlsFingerprint,
+-    UnpinnedCertificateCallback? onUnpinnedServerCertificate,
+     TransferCancelToken? cancelToken,
+   }) async* {
+     final uploadSignature = await signer.sign(uploadProofPayload(
+@@ -477,10 +502,6 @@
+       senderFingerprint: signer.fingerprint,
+       fileName: source.name,
+     ));
+-    final client = _newClient(
+-      expectedTlsFingerprint: expectedTlsFingerprint,
+-      onUnpinnedServerCertificate: onUnpinnedServerCertificate,
+-    );
+     try {
+       final request =
+           await client.postUrl(_uri(host, port, '/transfer/upload'));
+@@ -519,8 +540,6 @@
+     } on SocketException catch (e) {
+       throw TransferException(
+           'connection lost during ${source.name} (${e.message})');
+-    } finally {
+-      client.close(force: true);
+     }
+   }
+ }
+diff -ruN a/lib/ui/dialogs/pairing_request_dialog.dart b/lib/ui/dialogs/pairing_request_dialog.dart
+--- a/lib/ui/dialogs/pairing_request_dialog.dart	2026-12-17 10:47:30.536254611 +0000
++++ b/lib/ui/dialogs/pairing_request_dialog.dart	2026-12-17 10:47:30.949139467 +0000
+@@ -11,13 +11,15 @@
+ /// Menampilkan nama perangkat peminta, short fingerprint, PIN 6 angka
+ /// yang harus dimasukkan pengguna di perangkat peminta, hitung mundur
+ /// masa berlaku PIN (`04:59`, dst.), tombol salin/regenerate, dan
+-/// tombol **Terima / Tolak**:
++/// tombol **Saya sudah lihat kodenya / Tolak** (v0.2.8: label lama
++/// "Terima" menyesatkan karena tombol itu hanya menutup pop-up):
+ ///
+ /// - **Tolak** = batalkan sesi pairing beneran (kode hangus, tidak
+ ///   bisa dipakai lagi dari perangkat lawan).
+-/// - **Terima** = tutup pop-up, sesi tetap hidup; kode + hitung
+-///   mundur tetap tampil di kartu pairing halaman utama sampai
+-///   pairing selesai atau pengguna menutupnya dari sana.
++/// - **Saya sudah lihat kodenya** = tutup pop-up, sesi tetap hidup;
++///   kode + hitung mundur tetap tampil di kartu pairing halaman
++///   utama sampai pairing selesai atau pengguna membatalkannya
++///   dari sana.
+ ///
+ /// PIN sendiri tidak pernah dikirim lewat jaringan oleh UI ini;
+ /// yang memverifikasi tetap `PairingService` di sisi penerima.
+@@ -155,7 +157,7 @@
+         ),
+         FilledButton(
+           onPressed: widget.onAccept,
+-          child: const Text('Terima'),
++          child: const Text('Saya sudah lihat kodenya'),
+         ),
+       ],
+     );
+@@ -163,8 +165,10 @@
+ }
+ 
+ /// Kartu PIN pairing di halaman utama: versi ringkas dialog di atas
+-/// setelah pengguna menekan Terima (atau pop-up sudah tertutup).
+-/// Hitung mundur + salin/regenerate/tutup yang sama, tanpa modal.
++/// setelah pengguna menutup pop-up (atau pop-up sudah tertutup).
++/// Hitung mundur + salin/regenerate/batal yang sama, tanpa modal.
++/// Tombol batal berlabel jujur "Batalkan pairing" (v0.2.8) karena
++/// menutup kartu ini menghanguskan kode, bukan sekadar menyembunyikan.
+ class PairingPinCard extends StatefulWidget {
+   const PairingPinCard({
+     super.key,
+@@ -253,7 +257,7 @@
+                 ),
+                 TextButton(
+                   onPressed: widget.onDismiss,
+-                  child: const Text('Tutup'),
++                  child: const Text('Batalkan pairing'),
+                 ),
+               ],
+             ),
+diff -ruN a/lib/ui/peer_empty_state.dart b/lib/ui/peer_empty_state.dart
+--- a/lib/ui/peer_empty_state.dart	2026-12-17 10:47:30.537254610 +0000
++++ b/lib/ui/peer_empty_state.dart	2026-12-17 10:47:30.949720489 +0000
+@@ -1,17 +1,10 @@
+-/// Empty state saat belum ada peer terlihat (Poin 5, Aoi).
++/// Empty state saat belum ada perangkat terlihat (Poin 5, Aoi;
++/// v0.2.8 Hana: bedakan "sedang mencari" vs "memang belum ada").
+ ///
+-/// Widget terpisah sesuai arahan Raphael: tinggal dipasang di
+-/// `home_screen.dart` Hana saat `peers.isEmpty`, tanpa menunggu
+-/// struktur UI selesai. Tidak bergantung pada controller/model apa
+-/// pun — hanya callback opsional untuk tombol "Cari lagi".
+-///
+-/// Cara pasang:
+-/// ```dart
+-/// import 'peer_empty_state.dart'; // sesuaikan path relatif
+-///
+-/// if (peers.isEmpty)
+-///   PeerEmptyState(onRefresh: controller.refreshDiscovery)
+-/// ```
++/// Tidak bergantung pada controller/model apa pun — hanya callback
++/// opsional untuk tombol "Cari lagi" dan flag [searching] saat
++/// discovery/layanan lokal belum siap, supaya pengguna tidak
++/// mengira daftar kosong berarti tidak ada perangkat sama sekali.
+ library;
+ 
+ // material_ui belum tersedia di SDK Flutter saat ini; pakai material.dart.
+@@ -19,12 +12,16 @@
+ import 'package:flutter/material.dart';
+ 
+ class PeerEmptyState extends StatelessWidget {
+-  const PeerEmptyState({super.key, this.onRefresh});
++  const PeerEmptyState({super.key, this.onRefresh, this.searching = false});
+ 
+   /// Dipanggil saat pengguna menekan "Cari lagi". Boleh null bila
+   /// discovery berjalan otomatis tanpa pemicu manual.
+   final VoidCallback? onRefresh;
+ 
++  /// True saat aplikasi masih menyiapkan layanan/mencari perangkat:
++  /// tampilkan indikator loading, bukan tips "tidak ada perangkat".
++  final bool searching;
++
+   @override
+   Widget build(BuildContext context) {
+     final theme = Theme.of(context);
+@@ -33,30 +30,41 @@
+       child: Column(
+         mainAxisSize: MainAxisSize.min,
+         children: [
+-          Icon(
+-            Icons.wifi_find,
+-            size: 40,
+-            color: theme.colorScheme.onSurfaceVariant,
+-          ),
++          if (searching)
++            const SizedBox(
++              width: 36,
++              height: 36,
++              child: CircularProgressIndicator(strokeWidth: 3),
++            )
++          else
++            Icon(
++              Icons.wifi_find,
++              size: 40,
++              color: theme.colorScheme.onSurfaceVariant,
++            ),
+           const SizedBox(height: 12),
+           Text(
+-            'Belum ada peer terlihat di jaringan lokal.',
++            searching
++                ? 'Mencari perangkat di jaringan lokal…'
++                : 'Belum ada peer terlihat di jaringan lokal.',
+             textAlign: TextAlign.center,
+             style: theme.textTheme.titleSmall,
+           ),
+           const SizedBox(height: 8),
+           Text(
+-            'Pastikan kedua perangkat terhubung ke Wi-Fi yang sama '
+-            'dan aplikasi MeshDrop terbuka di perangkat tujuan. '
+-            'Di Windows, izinkan MeshDrop melewati Windows Firewall '
+-            'saat diminta — tanpa izin itu perangkat lain tidak '
+-            'bisa terlihat.',
++            searching
++                ? 'Perangkat lain akan muncul di sini begitu terlihat. '
++                    'Pastikan MeshDrop terbuka di perangkat tujuan dan '
++                    'keduanya terhubung ke Wi-Fi yang sama.'
++                : 'Pastikan kedua perangkat terhubung ke Wi-Fi yang sama '
++                    'dan aplikasi MeshDrop terbuka di perangkat tujuan. '
++                    'Di Windows, izinkan MeshDrop melewati Windows Firewall '
++                    'saat diminta — tanpa izin itu perangkat lain tidak '
++                    'bisa terlihat.',
+             textAlign: TextAlign.center,
+-            style: theme.textTheme.bodySmall?.copyWith(
+-              color: theme.colorScheme.onSurfaceVariant,
+-            ),
++            style: theme.textTheme.bodySmall,
+           ),
+-          if (onRefresh != null) ...[
++          if (!searching && onRefresh != null) ...[
+             const SizedBox(height: 12),
+             OutlinedButton.icon(
+               onPressed: onRefresh,
+diff -ruN a/lib/ui/screens/home_screen.dart b/lib/ui/screens/home_screen.dart
+--- a/lib/ui/screens/home_screen.dart	2026-12-17 10:47:30.517136414 +0000
++++ b/lib/ui/screens/home_screen.dart	2026-12-17 10:47:30.948480499 +0000
+@@ -1,29 +1,49 @@
+ import 'dart:async';
+-import 'dart:io' show Platform;
++import 'dart:io' show Platform, Process;
+ 
+ // ignore: deprecated_member_use
+ import 'package:flutter/material.dart';
++import 'package:flutter/services.dart';
+ 
+ import '../../app/app_controller.dart';
++import '../../core/errors/user_error_message.dart';
+ import '../../core/platform/drop_target_widget.dart';
+ import '../../features/discovery/peer.dart';
+ import '../../features/transfer/transfer_models.dart';
+ import '../dialogs/pairing_request_dialog.dart';
+-import '../theme/mesh_theme.dart';
+-import '../../core/errors/user_error_message.dart';
+ import '../peer_empty_state.dart';
++import '../theme/mesh_theme.dart';
+ import '../trusted_device_tile.dart';
+ import '../widgets/peer_card.dart';
+ import '../widgets/transfer_progress_sheet.dart';
+ 
+-/// Halaman utama MeshDrop (Poin 2): area drag-and-drop menonjol
+-/// sebagai fokus, panel daftar perangkat rapi di bawahnya.
++/// Halaman utama MeshDrop v0.2.8 (redesign UI/UX, Hana).
++///
++/// Struktur halaman mengikuti urutan tugas pengguna, bukan urutan
++/// fitur ditambahkan (audit UX Aoi):
++///
++/// 1. Header status ringkas (titik online + nama perangkat ini),
++///    tanpa jargon port di posisi menonjol.
++/// 2. "Kirim file": drop zone sebagai satu-satunya elemen berwarna
++///    penuh + antrean "Siap dikirim" yang isinya terlihat
++///    (nama + ukuran + total), bukan sekadar angka di tombol.
++/// 3. "Perangkat sekitar": kartu berlabel status bahasa manusia.
++/// 4. "Pengaturan" terlipat: folder terima (v0.2.7), sinkron
++///    clipboard (sebelumnya toggle tanpa penjelasan di AppBar),
++///    keamanan & perangkat terpercaya.
++/// 5. "Riwayat" terlipat: log tidak lagi bersaing bobot visual
++///    dengan aksi utama.
+ ///
+-/// Dipindah dari `HomePage` di `lib/app/app.dart` v0.2.5; perilaku
+-/// dipertahankan (drop, antrean file, pairing keluar, offer masuk,
+-/// trusted list, riwayat), yang berubah hanya strukturnya:
+-/// tampilan di `lib/ui/`, state tetap di [AppController], dan
+-/// `setState` lokal hanya untuk highlight drag.
++/// P0 audit UX Aoi ditutup di patch ini (disetujui Raphael):
++/// drop selalu masuk antrean "Siap dikirim" untuk diperiksa dulu
++/// (nama + ukuran + total + tujuan), bisa dihapus per-entri atau
++/// dikosongkan, dan hanya terkirim lewat tombol Kirim eksplisit —
++/// tidak ada lagi drop yang langsung terkirim. Panel progres bisa
++/// ditutup ([TransferProgressSheet.onDismiss] ter-wire ke state
++/// sesi yang ditutup), selesai menerima ada tombol Buka folder,
++/// dan error panel lewat `userErrorMessage`. State tetap di
++/// [AppController]; `setState` lokal hanya untuk highlight drag
++/// dan panel progres yang ditutup.
+ class HomeScreen extends StatefulWidget {
+   const HomeScreen({super.key, required this.controller});
+ 
+@@ -37,20 +57,27 @@
+   bool _dragging = false;
+   TransferOffer? _dialogOffer;
+ 
++  /// Sesi progres terakhir yang panelnya ditutup pengguna; panel
++  /// muncul lagi begitu sesi baru (sessionId beda) berjalan.
++  String? _dismissedProgressSessionId;
++
+   /// Kolom path folder terima (v0.2.7); disinkronkan dari
+   /// controller tiap path aktif berubah di luar ketikan pengguna.
+   final TextEditingController _receiveFolderController =
+       TextEditingController();
+   String? _syncedReceiveFolder;
+ 
+-  /// Fingerprint sesi pairing yang pop-upnya sudah ditampilkan
+-  /// (dan diterima), supaya pop-up tidak muncul berulang untuk
+-  /// sesi yang sama setiap controller notify.
++  /// Fingerprint sesi pairing yang pop-upnya sudah ditampilkan,
++  /// supaya pop-up tidak muncul berulang untuk sesi yang sama
++  /// setiap controller notify.
+   String? _pairingDialogShownFor;
+   BuildContext? _pairingDialogContext;
+ 
+   AppController get controller => widget.controller;
+ 
++  bool get _isOnline => controller.status.startsWith('Online');
++  bool get _isStarting => controller.status.startsWith('Menyiapkan');
++
+   @override
+   void initState() {
+     super.initState();
+@@ -88,6 +115,30 @@
+     );
+   }
+ 
++  /// Buka folder terima di file manager OS (desktop saja; di
++  /// Android tombolnya tidak ditampilkan pemanggil).
++  Future<void> _openReceiveFolder() async {
++    final path = controller.receiveFolderPath;
++    if (path == null) return;
++    try {
++      if (Platform.isWindows) {
++        await Process.start('explorer', [path]);
++      } else if (Platform.isMacOS) {
++        await Process.start('open', [path]);
++      } else if (Platform.isLinux) {
++        await Process.start('xdg-open', [path]);
++      }
++    } catch (error) {
++      if (!mounted) return;
++      ScaffoldMessenger.of(context).showSnackBar(
++        SnackBar(
++          content: Text(
++              userErrorMessage(error, action: 'membuka folder terima')),
++        ),
++      );
++    }
++  }
++
+   void _onControllerChanged() {
+     final active = controller.receiveFolderPath;
+     if (active != null && active != _syncedReceiveFolder) {
+@@ -110,13 +161,67 @@
+       context: context,
+       barrierDismissible: false,
+       builder: (dialogContext) => AlertDialog(
++        icon: const Icon(Icons.download_outlined),
+         title: Text('${offer.fromName} mau mengirim file'),
+-        content: Text(
+-          'Perangkat asing (belum pairing). Fingerprint:\n'
+-          '${offer.fromFingerprint}\n\n'
+-          '${offer.files.length} file (${formatBytes(totalBytes)}):\n'
+-          '${offer.files.take(8).map((f) => '• ${f.name}').join('\n')}'
+-          '${offer.files.length > 8 ? '\n• …dan ${offer.files.length - 8} lainnya' : ''}',
++        content: SingleChildScrollView(
++          child: Column(
++            mainAxisSize: MainAxisSize.min,
++            crossAxisAlignment: CrossAxisAlignment.start,
++            children: [
++              const Text(
++                'Perangkat ini belum pairing, jadi kiriman hanya '
++                'masuk kalau kamu menyetujuinya.',
++              ),
++              const SizedBox(height: 8),
++              Text(
++                'Fingerprint: '
++                '${PairingRequestDialog.shortFingerprint(offer.fromFingerprint)}',
++                style: Theme.of(dialogContext).textTheme.bodySmall,
++              ),
++              const SizedBox(height: 12),
++              Text(
++                '${offer.files.length} file '
++                '(${formatBytes(totalBytes)}):',
++                style: Theme.of(dialogContext).textTheme.titleSmall,
++              ),
++              const SizedBox(height: 4),
++              for (final file in offer.files.take(8))
++                Padding(
++                  padding: const EdgeInsets.symmetric(vertical: 2),
++                  child: Row(
++                    children: [
++                      const Icon(Icons.insert_drive_file_outlined,
++                          size: 16),
++                      const SizedBox(width: 6),
++                      Expanded(
++                        child: Text(
++                          file.name,
++                          maxLines: 1,
++                          overflow: TextOverflow.ellipsis,
++                        ),
++                      ),
++                      const SizedBox(width: 8),
++                      Text(
++                        file.size > 0 ? formatBytes(file.size) : '—',
++                        style:
++                            Theme.of(dialogContext).textTheme.bodySmall,
++                      ),
++                    ],
++                  ),
++                ),
++              if (offer.files.length > 8)
++                Text(
++                  '…dan ${offer.files.length - 8} file lainnya',
++                  style: Theme.of(dialogContext).textTheme.bodySmall,
++                ),
++              const SizedBox(height: 8),
++              Text(
++                'File tersimpan ke: '
++                '${controller.receiveFolderPath ?? 'folder terima'}',
++                style: Theme.of(dialogContext).textTheme.bodySmall,
++              ),
++            ],
++          ),
+         ),
+         actions: [
+           TextButton(
+@@ -138,11 +243,12 @@
+     ).whenComplete(() => _dialogOffer = null);
+   }
+ 
+-  /// Pop-up pairing masuk (Poin 3): muncul sekali per sesi.
+-  /// Terima menutup pop-up tapi sesi tetap hidup (kartu PIN di
+-  /// halaman utama); Tolak membatalkan sesi beneran. Bila pairing
+-  /// selesai dari perangkat lawan selagi pop-up terbuka, controller
+-  /// mengosongkan kode dan pop-up ditutup dari sini.
++  /// Pop-up pairing masuk: muncul sekali per sesi. Tombol
++  /// "Saya sudah lihat kodenya" menutup pop-up tapi sesi tetap
++  /// hidup (kartu PIN di halaman utama); Tolak membatalkan sesi
++  /// beneran. Bila pairing selesai dari perangkat lawan selagi
++  /// pop-up terbuka, controller mengosongkan kode dan pop-up
++  /// ditutup dari sini.
+   void _maybeShowPairingDialog() {
+     if (!mounted) return;
+     final fingerprint = controller.incomingPairingFingerprint;
+@@ -193,20 +299,50 @@
+       await controller.requestPairing(peer);
+     } catch (error) {
+       if (mounted) {
+-        ScaffoldMessenger.of(context).showSnackBar(
+-            SnackBar(content: Text(userErrorMessage(error, action: 'memulai pairing'))));
++        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
++            content: Text(
++                userErrorMessage(error, action: 'memulai pairing'))));
+       }
+       return;
+     }
+     if (!mounted || !controller.hasOutgoingPairing) return;
++    // Kode salah tidak lagi membuang pengguna keluar: dialog dibuka
++    // lagi dengan pesan errornya, sesi pairing yang sama tetap
++    // hidup sampai pengguna membatalkan atau kode hangus.
++    String? errorText;
++    while (mounted && controller.hasOutgoingPairing) {
++      final code = await _showPairingCodeDialog(peer, errorText);
++      if (!mounted) return;
++      if (code == null || code.trim().isEmpty) {
++        controller.cancelOutgoingPairing();
++        return;
++      }
++      try {
++        await controller.completeOutgoingPairing(code);
++        if (mounted) {
++          ScaffoldMessenger.of(context).showSnackBar(
++              SnackBar(content: Text('${peer.name} sekarang terpercaya.')));
++        }
++        return;
++      } catch (error) {
++        errorText = userErrorMessage(error, action: 'pairing');
++      }
++    }
++  }
++
++  /// Dialog masukkan kode pairing keluar. Terkirim otomatis begitu
++  /// 6 digit penuh (termasuk hasil tempel), hanya menerima angka.
++  Future<String?> _showPairingCodeDialog(Peer peer, String? errorText) {
+     final codeController = TextEditingController();
+     final expiresAt = controller.outgoingPairingPinExpiresAt;
+-    final code = await showDialog<String>(
++    return showDialog<String>(
+       context: context,
+       builder: (dialogContext) => AlertDialog(
++        icon: const Icon(Icons.link),
+         title: Text('Kode pairing ${peer.name}'),
+         content: Column(
+           mainAxisSize: MainAxisSize.min,
++          crossAxisAlignment: CrossAxisAlignment.start,
+           children: [
+             Text('Baca kode 6 digit di layar ${peer.name}, '
+                 'lalu masukkan di sini.'),
+@@ -224,7 +360,19 @@
+               keyboardType: TextInputType.number,
+               maxLength: 6,
+               autofocus: true,
+-              decoration: const InputDecoration(labelText: 'Kode 6 digit'),
++              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
++              decoration: InputDecoration(
++                labelText: 'Kode 6 digit',
++                errorText: errorText,
++                counterText: '',
++              ),
++              onChanged: (value) {
++                if (value.length == 6) {
++                  Navigator.of(dialogContext).pop(value);
++                }
++              },
++              onSubmitted: (value) =>
++                  Navigator.of(dialogContext).pop(value),
+             ),
+           ],
+         ),
+@@ -233,30 +381,26 @@
+             onPressed: () => Navigator.of(dialogContext).pop(),
+             child: const Text('Batal'),
+           ),
+-          FilledButton(
+-            onPressed: () =>
+-                Navigator.of(dialogContext).pop(codeController.text),
+-            child: const Text('Pairing'),
++          ValueListenableBuilder<TextEditingValue>(
++            valueListenable: codeController,
++            builder: (context, value, _) => FilledButton(
++              onPressed: value.text.length == 6
++                  ? () => Navigator.of(dialogContext).pop(value.text)
++                  : null,
++              child: const Text('Pairing'),
++            ),
+           ),
+         ],
+       ),
++      // Dispose setelah animasi tutup dialog selesai, bukan saat
++      // pop, supaya TextField tidak memakai controller yang sudah
++      // dibuang di tengah animasi.
++    ).whenComplete(
++      () => Future<void>.delayed(
++        const Duration(milliseconds: 400),
++        codeController.dispose,
++      ),
+     );
+-    if (code == null || code.trim().isEmpty) {
+-      controller.cancelOutgoingPairing();
+-      return;
+-    }
+-    try {
+-      await controller.completeOutgoingPairing(code);
+-      if (mounted) {
+-        ScaffoldMessenger.of(context).showSnackBar(
+-            SnackBar(content: Text('${peer.name} sekarang trusted.')));
+-      }
+-    } catch (error) {
+-      if (mounted) {
+-        ScaffoldMessenger.of(context).showSnackBar(
+-            SnackBar(content: Text(userErrorMessage(error, action: 'pairing'))));
+-      }
+-    }
+   }
+ 
+   PeerCardStatus _statusFor(Peer peer) {
+@@ -271,27 +415,387 @@
+         : PeerCardStatus.baru;
+   }
+ 
++  Widget _sectionLabel(String text) => Padding(
++        padding: const EdgeInsets.only(bottom: MeshTheme.itemGap),
++        child: Text(text, style: MeshTheme.sectionLabel(context)),
++      );
++
++  Widget _statusHeader(BuildContext context) {
++    final theme = Theme.of(context);
++    final scheme = theme.colorScheme;
++    final dotColor = _isOnline
++        ? Colors.green
++        : _isStarting
++            ? Colors.amber
++            : scheme.error;
++    final title = _isOnline
++        ? 'Online sebagai ${controller.deviceName}'
++        : _isStarting
++            ? 'Menyiapkan MeshDrop…'
++            : 'MeshDrop belum online';
++    final subtitle = _isOnline
++        ? 'Terlihat oleh perangkat lain di Wi-Fi yang sama.'
++        : _isStarting
++            ? 'Menyiapkan layanan lokal, sebentar…'
++            : controller.status;
++    return Row(
++      children: [
++        Container(
++          width: 10,
++          height: 10,
++          decoration: BoxDecoration(color: dotColor, shape: BoxShape.circle),
++        ),
++        const SizedBox(width: 10),
++        Expanded(
++          child: Column(
++            crossAxisAlignment: CrossAxisAlignment.start,
++            children: [
++              Text(title, style: theme.textTheme.titleMedium),
++              Text(subtitle, style: theme.textTheme.bodySmall),
++            ],
++          ),
++        ),
++        if (_isStarting)
++          const SizedBox(
++            width: 18,
++            height: 18,
++            child: CircularProgressIndicator(strokeWidth: 2),
++          ),
++      ],
++    );
++  }
++
++  Widget _dropZone(BuildContext context) {
++    final theme = Theme.of(context);
++    final scheme = theme.colorScheme;
++    final selected = controller.selectedPeer;
++    final String headline;
++    final String subline;
++    if (Platform.isAndroid) {
++      headline = selected == null
++          ? 'Bagikan file dari aplikasi lain ke MeshDrop'
++          : 'Bagikan file untuk mengirim ke ${selected.name}';
++      subline = selected == null
++          ? 'File yang dibagikan menunggu di antrean sampai kamu '
++              'memilih perangkat tujuan di bawah.'
++          : 'File masuk antrean "Siap dikirim" dulu — periksa, '
++              'lalu tekan Kirim. Belum terkirim.';
++    } else if (selected == null) {
++      headline = 'Drop file/folder ke sini';
++      subline = 'Lalu pilih perangkat tujuan di bawah — file '
++          'menunggu di antrean "Siap dikirim", belum terkirim.';
++    } else {
++      headline = 'Drop file/folder untuk ${selected.name}';
++      subline = 'File masuk antrean "Siap dikirim" dulu — periksa '
++          'isinya, lalu tekan Kirim. Belum terkirim begitu di-drop.';
++    }
++    return AnimatedContainer(
++      duration: const Duration(milliseconds: 150),
++      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 28),
++      decoration: BoxDecoration(
++        color: _dragging
++            ? scheme.primaryContainer
++            : scheme.primaryContainer.withValues(alpha: 0.35),
++        borderRadius: BorderRadius.circular(MeshTheme.cardRadius),
++        border: Border.all(
++          color: _dragging ? scheme.primary : scheme.primary.withValues(alpha: 0.45),
++          width: _dragging ? 2 : 1,
++        ),
++      ),
++      child: Column(
++        children: [
++          CircleAvatar(
++            radius: 26,
++            backgroundColor: scheme.primary,
++            foregroundColor: scheme.onPrimary,
++            child: Icon(
++              _dragging ? Icons.file_download_outlined : Icons.upload_file,
++              size: 26,
++            ),
++          ),
++          const SizedBox(height: 12),
++          Text(
++            headline,
++            textAlign: TextAlign.center,
++            style: theme.textTheme.titleMedium,
++          ),
++          const SizedBox(height: 4),
++          Text(
++            subline,
++            textAlign: TextAlign.center,
++            style: theme.textTheme.bodySmall,
++          ),
++        ],
++      ),
++    );
++  }
++
++  /// Antrean "Siap dikirim" = layar review sebelum kirim (P0
++  /// Aoi): isi terlihat semua (nama + ukuran + total), tujuan +
++  /// status pairing-nya jelas, tiap entri bisa dihapus (x), ada
++  /// "Kosongkan", dan pengiriman hanya lewat tombol Kirim ini.
++  Widget _pendingQueue(BuildContext context) {
++    final theme = Theme.of(context);
++    final entries = controller.pendingEntries;
++    final knownTotal = entries.fold<int>(
++      0,
++      (sum, entry) => sum + (entry.sizeBytes ?? 0),
++    );
++    final allKnown = entries.every((entry) => entry.sizeBytes != null);
++    final selected = controller.selectedPeer;
++    return Card(
++      child: Padding(
++        padding: const EdgeInsets.all(14),
++        child: Column(
++          crossAxisAlignment: CrossAxisAlignment.start,
++          children: [
++            Row(
++              children: [
++                const Icon(Icons.inventory_2_outlined, size: 18),
++                const SizedBox(width: 8),
++                Expanded(
++                  child: Text(
++                    'Siap dikirim — ${entries.length} file'
++                    '${allKnown ? ' (${formatBytes(knownTotal)})' : ''}',
++                    style: theme.textTheme.titleSmall,
++                  ),
++                ),
++                TextButton(
++                  onPressed: controller.clearPendingEntries,
++                  child: const Text('Kosongkan'),
++                ),
++              ],
++            ),
++            Text(
++              selected == null
++                  ? 'Tujuan: belum dipilih — pilih perangkat di bawah, '
++                      'file belum terkirim.'
++                  : 'Tujuan: ${selected.name} '
++                      '(${controller.isTrustedPeer(selected.id) ? 'Terpercaya — diterima otomatis' : 'Belum pairing — penerima menyetujui manual'})',
++              style: theme.textTheme.bodySmall,
++            ),
++            const SizedBox(height: 8),
++            ConstrainedBox(
++              constraints: const BoxConstraints(maxHeight: 260),
++              child: SingleChildScrollView(
++                child: Column(
++                  children: [
++                    for (final entry in entries)
++                      Padding(
++                        padding: const EdgeInsets.symmetric(vertical: 2),
++                        child: Row(
++                          children: [
++                            const Icon(Icons.insert_drive_file_outlined,
++                                size: 16),
++                            const SizedBox(width: 6),
++                            Expanded(
++                              child: Text(
++                                entry.relativePath,
++                                maxLines: 1,
++                                overflow: TextOverflow.ellipsis,
++                              ),
++                            ),
++                            const SizedBox(width: 8),
++                            Text(
++                              entry.sizeBytes == null
++                                  ? '—'
++                                  : formatBytes(entry.sizeBytes!),
++                              style: theme.textTheme.bodySmall,
++                            ),
++                            IconButton(
++                              icon: const Icon(Icons.close, size: 18),
++                              tooltip: 'Hapus dari antrean',
++                              visualDensity: VisualDensity.compact,
++                              onPressed: () =>
++                                  controller.removePendingEntry(entry),
++                            ),
++                          ],
++                        ),
++                      ),
++                  ],
++                ),
++              ),
++            ),
++            const SizedBox(height: 12),
++            SizedBox(
++              width: double.infinity,
++              child: FilledButton.icon(
++                onPressed:
++                    selected == null ? null : controller.sendPendingToSelected,
++                icon: const Icon(Icons.send),
++                label: Text(
++                  selected == null
++                      ? 'Pilih perangkat tujuan dulu'
++                      : 'Kirim ${entries.length} file ke ${selected.name}'
++                          '${allKnown ? ' (${formatBytes(knownTotal)})' : ''}',
++                ),
++              ),
++            ),
++          ],
++        ),
++      ),
++    );
++  }
++
++  Widget _settings(BuildContext context) {
++    final theme = Theme.of(context);
++    return ExpansionTile(
++      leading: const Icon(Icons.settings_outlined),
++      title: const Text('Pengaturan'),
++      subtitle: Text(
++        'Folder terima, sinkron clipboard, keamanan',
++        style: theme.textTheme.bodySmall,
++      ),
++      children: [
++        Align(
++          alignment: Alignment.centerLeft,
++          child: Column(
++            crossAxisAlignment: CrossAxisAlignment.start,
++            children: [
++              Text('Folder terima file', style: theme.textTheme.titleSmall),
++              const SizedBox(height: 4),
++              Text(
++                'File yang masuk disimpan ke: '
++                '${controller.receiveFolderPath ?? '…'}'
++                '${controller.isCustomReceiveFolder ? ' (pilihanmu)' : ' (default)'}',
++                style: theme.textTheme.bodySmall,
++              ),
++              const SizedBox(height: 8),
++              TextField(
++                controller: _receiveFolderController,
++                decoration: const InputDecoration(
++                  labelText: 'Path folder terima',
++                  hintText: r'D:\MeshDrop',
++                  helperText: 'Folder dibuat otomatis bila belum '
++                      'ada. File lama tidak ikut dipindah.',
++                ),
++                onSubmitted: _saveReceiveFolder,
++              ),
++              const SizedBox(height: 8),
++              Wrap(
++                spacing: 8,
++                runSpacing: 8,
++                children: [
++                  FilledButton.icon(
++                    onPressed: () =>
++                        _saveReceiveFolder(_receiveFolderController.text),
++                    icon: const Icon(Icons.folder_open_outlined),
++                    label: const Text('Simpan folder'),
++                  ),
++                  if (Platform.isWindows)
++                    OutlinedButton(
++                      onPressed: () => _saveReceiveFolder(r'D:\MeshDrop'),
++                      child: const Text(r'Pakai D:\MeshDrop'),
++                    ),
++                  OutlinedButton(
++                    onPressed: controller.isCustomReceiveFolder
++                        ? _resetReceiveFolder
++                        : null,
++                    child: const Text('Reset ke default'),
++                  ),
++                ],
++              ),
++              const SizedBox(height: 16),
++              const Divider(),
++              SwitchListTile(
++                contentPadding: EdgeInsets.zero,
++                title: const Text('Sinkron clipboard'),
++                subtitle: Text(
++                  'Clipboard disalin otomatis antar perangkat '
++                  'terpercaya saja. Mati secara bawaan; nyalakan '
++                  'hanya bila kamu memang menginginkannya.',
++                  style: theme.textTheme.bodySmall,
++                ),
++                value: controller.clipboardEnabled,
++                onChanged: controller.setClipboardEnabled,
++              ),
++              const Divider(),
++              const SizedBox(height: 8),
++              Text('Keamanan & pairing', style: theme.textTheme.titleSmall),
++              const SizedBox(height: 4),
++              Tooltip(
++                message: controller.ownFingerprint ?? '',
++                child: Text(
++                  'Fingerprint perangkat ini: '
++                  '${controller.ownFingerprint == null ? '…' : PairingRequestDialog.shortFingerprint(controller.ownFingerprint!)}',
++                  style: theme.textTheme.bodySmall,
++                ),
++              ),
++              const SizedBox(height: 8),
++              if (controller.trustedDevices.isEmpty)
++                Text(
++                  'Belum ada perangkat terpercaya. Perangkat yang '
++                  'belum pairing tetap bisa mengirim, tapi kamu '
++                  'menyetujuinya manual lewat pop-up.',
++                  style: theme.textTheme.bodySmall,
++                )
++              else
++                for (final device in controller.trustedDevices)
++                  TrustedDeviceTile(
++                    name: device.name,
++                    fingerprint: device.fingerprint,
++                    onRevoke: () =>
++                        controller.revokeTrusted(device.deviceId),
++                  ),
++            ],
++          ),
++        ),
++      ],
++    );
++  }
++
++  Widget _history(BuildContext context) {
++    final theme = Theme.of(context);
++    return ExpansionTile(
++      leading: const Icon(Icons.history),
++      title: const Text('Riwayat'),
++      subtitle: Text(
++        controller.log.isEmpty
++            ? 'Belum ada aktivitas'
++            : '${controller.log.length} catatan terakhir',
++        style: theme.textTheme.bodySmall,
++      ),
++      children: [
++        Align(
++          alignment: Alignment.centerLeft,
++          child: controller.log.isEmpty
++              ? Text('Belum ada aktivitas.', style: theme.textTheme.bodySmall)
++              : Column(
++                  crossAxisAlignment: CrossAxisAlignment.start,
++                  children: [
++                    for (final line in controller.log.take(30))
++                      Padding(
++                        padding: const EdgeInsets.symmetric(vertical: 2),
++                        child: Text(line, style: theme.textTheme.bodySmall),
++                      ),
++                  ],
++                ),
++        ),
++      ],
++    );
++  }
++
+   @override
+   Widget build(BuildContext context) {
+     return ListenableBuilder(
+       listenable: controller,
+       builder: (context, _) {
+         final progress = controller.lastProgress;
+-        final scheme = Theme.of(context).colorScheme;
+         return Scaffold(
+           appBar: AppBar(
+-            title: const Text('MeshDrop'),
+-            actions: [
+-              Row(
+-                children: [
+-                  const Text('Live Clipboard Mesh'),
+-                  Switch(
+-                    value: controller.clipboardEnabled,
+-                    onChanged: controller.setClipboardEnabled,
+-                  ),
+-                ],
+-              ),
+-            ],
++            title: Row(
++              children: [
++                Image.asset(
++                  'assets/tray_icon.png',
++                  width: 28,
++                  height: 28,
++                  errorBuilder: (context, error, stackTrace) =>
++                      const Icon(Icons.hub_outlined, size: 28),
++                ),
++                const SizedBox(width: 10),
++                const Text('MeshDrop'),
++              ],
++            ),
+           ),
+           body: Stack(
+             children: [
+@@ -300,15 +804,21 @@
+                 onHoverChanged: (hovering) =>
+                     setState(() => _dragging = hovering),
+                 onError: (error, _) => ScaffoldMessenger.of(context)
+-                    .showSnackBar(SnackBar(content: Text(userErrorMessage(error, action: 'menyiapkan file')))),
++                    .showSnackBar(SnackBar(
++                        content: Text(userErrorMessage(error,
++                            action: 'menyiapkan file')))),
+                 child: ListView(
+-                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 120),
++                  padding: const EdgeInsets.fromLTRB(
++                    MeshTheme.pagePadding,
++                    MeshTheme.pagePadding,
++                    MeshTheme.pagePadding,
++                    140,
++                  ),
+                   children: [
+-                    Text(controller.status,
+-                        style: Theme.of(context).textTheme.titleMedium),
++                    _statusHeader(context),
+                     if (controller.incomingPairingCode != null &&
+                         controller.incomingPairingPinExpiresAt != null) ...[
+-                      const SizedBox(height: 12),
++                      const SizedBox(height: MeshTheme.itemGap * 2),
+                       PairingPinCard(
+                         deviceName: controller.incomingPairingName ??
+                             'Perangkat lain',
+@@ -318,65 +828,26 @@
+                         onDismiss: controller.dismissIncomingPairingCode,
+                       ),
+                     ],
+-                    const SizedBox(height: 12),
+-                    // Area drag-and-drop sebagai fokus utama.
+-                    Container(
+-                      padding: const EdgeInsets.symmetric(
+-                        horizontal: 16,
+-                        vertical: 28,
+-                      ),
+-                      decoration: BoxDecoration(
+-                        color: _dragging
+-                            ? scheme.primaryContainer
+-                            : scheme.surfaceContainerLow,
+-                        borderRadius:
+-                            BorderRadius.circular(MeshTheme.cardRadius),
+-                        border: Border.all(
+-                          color: _dragging
+-                              ? scheme.primary
+-                              : scheme.outlineVariant,
+-                          width: _dragging ? 2 : 1,
+-                        ),
+-                      ),
+-                      child: Column(
+-                        children: [
+-                          Icon(
+-                            Icons.file_upload_outlined,
+-                            size: 40,
+-                            color: scheme.primary,
+-                          ),
+-                          const SizedBox(height: 8),
+-                          Text(
+-                            controller.selectedPeer == null
+-                                ? 'Drop file/folder ke sini, lalu pilih '
+-                                    'perangkat tujuan di bawah.'
+-                                : 'Drop file untuk mengirim ke '
+-                                    '${controller.selectedPeer!.name}.',
+-                            textAlign: TextAlign.center,
+-                          ),
+-                        ],
+-                      ),
+-                    ),
++                    const SizedBox(height: MeshTheme.sectionGap),
++                    _sectionLabel('KIRIM FILE'),
++                    _dropZone(context),
+                     if (controller.pendingEntries.isNotEmpty) ...[
+-                      const SizedBox(height: 12),
+-                      FilledButton.icon(
+-                        onPressed: controller.selectedPeer == null
+-                            ? null
+-                            : controller.sendPendingToSelected,
+-                        icon: const Icon(Icons.send),
+-                        label: Text(
+-                          'Kirim ${controller.pendingEntries.length} file menunggu'
+-                          '${controller.selectedPeer == null ? ' (pilih peer dulu)' : ' ke ${controller.selectedPeer!.name}'}',
+-                        ),
+-                      ),
++                      const SizedBox(height: MeshTheme.itemGap * 1.5),
++                      _pendingQueue(context),
+                     ],
+-                    const SizedBox(height: 20),
+-                    Text('Perangkat sekitar',
+-                        style: Theme.of(context).textTheme.titleMedium),
+-                    const SizedBox(height: 8),
++                    const SizedBox(height: MeshTheme.sectionGap),
++                    _sectionLabel('PERANGKAT SEKITAR'),
+                     if (controller.peers.isEmpty)
+-                      const PeerEmptyState()
+-                    else
++                      PeerEmptyState(searching: !_isOnline)
++                    else ...[
++                      Text(
++                        'Ketuk perangkat untuk memilihnya sebagai '
++                        'tujuan. Perangkat terpercaya menerima '
++                        'otomatis; yang belum pairing meminta '
++                        'persetujuan manual di perangkatnya.',
++                        style: Theme.of(context).textTheme.bodySmall,
++                      ),
++                      const SizedBox(height: MeshTheme.itemGap * 1.5),
+                       for (final peer in controller.peers) ...[
+                         PeerCard(
+                           peer: peer,
+@@ -391,103 +862,39 @@
+                               ? null
+                               : () => _startPairing(peer),
+                         ),
+-                        const SizedBox(height: 8),
+-                      ],
+-                    const SizedBox(height: 12),
+-                    Text('Keamanan & pairing',
+-                        style: Theme.of(context).textTheme.titleMedium),
+-                    const SizedBox(height: 8),
+-                    Text(
+-                      'Fingerprint perangkat ini: '
+-                      '${controller.ownFingerprint ?? '…'}',
+-                    ),
+-                    const SizedBox(height: 8),
+-                    if (controller.trustedDevices.isEmpty)
+-                      const Text(
+-                          'Belum ada perangkat trusted. Perangkat asing '
+-                          'tetap bisa kirim lewat pop-up manual.')
+-                    else
+-                      for (final device in controller.trustedDevices)
+-                        TrustedDeviceTile(
+-                          name: device.name,
+-                          fingerprint: device.fingerprint,
+-                          onRevoke: () =>
+-                              controller.revokeTrusted(device.deviceId),
+-                        ),
+-                    const SizedBox(height: 20),
+-                    Text('Folder terima file',
+-                        style: Theme.of(context).textTheme.titleMedium),
+-                    const SizedBox(height: 8),
+-                    Text(
+-                      'File yang masuk disimpan ke: '
+-                      '${controller.receiveFolderPath ?? '…'}'
+-                      '${controller.isCustomReceiveFolder ? ' (pilihanmu)' : ' (default)'}',
+-                    ),
+-                    const SizedBox(height: 8),
+-                    TextField(
+-                      controller: _receiveFolderController,
+-                      decoration: const InputDecoration(
+-                        labelText: 'Path folder terima',
+-                        hintText: r'D:\MeshDrop',
+-                        helperText: 'Folder dibuat otomatis bila belum '
+-                            'ada. File lama tidak ikut dipindah.',
+-                        border: OutlineInputBorder(),
+-                      ),
+-                      onSubmitted: _saveReceiveFolder,
+-                    ),
+-                    const SizedBox(height: 8),
+-                    Wrap(
+-                      spacing: 8,
+-                      runSpacing: 8,
+-                      children: [
+-                        FilledButton.icon(
+-                          onPressed: () => _saveReceiveFolder(
+-                              _receiveFolderController.text),
+-                          icon: const Icon(Icons.folder_open_outlined),
+-                          label: const Text('Simpan folder'),
+-                        ),
+-                        if (Platform.isWindows)
+-                          OutlinedButton(
+-                            onPressed: () =>
+-                                _saveReceiveFolder(r'D:\MeshDrop'),
+-                            child: const Text(r'Pakai D:\MeshDrop'),
+-                          ),
+-                        OutlinedButton(
+-                          onPressed: controller.isCustomReceiveFolder
+-                              ? _resetReceiveFolder
+-                              : null,
+-                          child: const Text('Reset ke default'),
+-                        ),
++                        const SizedBox(height: MeshTheme.itemGap),
+                       ],
+-                    ),
+-                    const SizedBox(height: 20),
+-                    Text('Riwayat',
+-                        style: Theme.of(context).textTheme.titleMedium),
+-                    const SizedBox(height: 8),
+-                    if (controller.log.isEmpty)
+-                      const Text('Belum ada aktivitas.')
+-                    else
+-                      for (final line in controller.log.take(60))
+-                        Padding(
+-                          padding: const EdgeInsets.symmetric(vertical: 2),
+-                          child: Text(line),
+-                        ),
++                    ],
++                    const SizedBox(height: MeshTheme.sectionGap),
++                    _settings(context),
++                    _history(context),
+                   ],
+                 ),
+               ),
+-              if (progress != null)
++              if (progress != null &&
++                  progress.sessionId != _dismissedProgressSessionId)
+                 Positioned(
+-                  left: 16,
+-                  right: 16,
+-                  bottom: 16,
++                  left: MeshTheme.pagePadding,
++                  right: MeshTheme.pagePadding,
++                  bottom: MeshTheme.pagePadding,
+                   child: TransferProgressSheet(
+                     progress: progress,
++                    peerName:
++                        progress.direction == TransferDirection.sending
++                            ? controller.selectedPeer?.name
++                            : null,
+                     // Batal hanya untuk kirim keluar; transfer masuk
+                     // belum punya jalur batal di controller/server.
+                     onCancel: progress.direction == TransferDirection.sending &&
+                             controller.canCancelOutgoingTransfer
+                         ? controller.cancelOutgoingTransfer
+                         : null,
++                    onDismiss: () => setState(
++                      () => _dismissedProgressSessionId = progress.sessionId,
++                    ),
++                    onOpenFolder: Platform.isAndroid
++                        ? null
++                        : _openReceiveFolder,
+                   ),
+                 ),
+             ],
+diff -ruN a/lib/ui/theme/mesh_theme.dart b/lib/ui/theme/mesh_theme.dart
+--- a/lib/ui/theme/mesh_theme.dart	2026-12-17 10:47:30.511313239 +0000
++++ b/lib/ui/theme/mesh_theme.dart	2026-12-17 10:47:30.948222642 +0000
+@@ -1,24 +1,48 @@
+ // ignore: deprecated_member_use
+ import 'package:flutter/material.dart';
+ 
+-/// Tema MeshDrop (Poin 2 spek Matt, 2026-12-17).
++/// Tema MeshDrop v0.2.8 (redesign UI/UX, Hana).
+ ///
+-/// Satu sumber warna/tipografi/radius untuk seluruh UI di `lib/ui/`,
+-/// menggantikan [ThemeData] inline yang dulu menumpuk di
+-/// `lib/app/app.dart`. Seed teal yang sama dengan v0.2.5 supaya
+-/// refactor ini tidak mengubah identitas visual yang sudah ada;
+-/// ganti [seedColor] di sini saja bila branding resmi (Poin 1, Rio)
+-/// memutuskan warna lain.
++/// Satu sumber warna/tipografi/radius/spacing untuk seluruh UI di
++/// `lib/ui/`. Seed teal yang sama dengan v0.2.5–v0.2.7 supaya
++/// identitas visual tidak berubah; yang diperbaiki hierarkinya:
++///
++/// - Aksi utama (drop zone, tombol kirim) adalah satu-satunya elemen
++///   berwarna penuh (`primary`/`primaryContainer`).
++/// - Kartu informasi pasif netral (`surfaceContainerLow` + outline
++///   tipis), tanpa elevasi.
++/// - Judul bagian memakai label kecil kapital ([sectionLabel]) supaya
++///   urutan baca halaman jelas: status → kirim → perangkat →
++///   pengaturan.
++/// - Skala tipografi ditegaskan (judul layar, judul kartu, isi,
++///   keterangan) alih-alih semua teks berbobot sama.
+ abstract final class MeshTheme {
+   static const Color seedColor = Color(0xFF0D9488);
+ 
+   /// Radius kartu konsisten (peer card, drop zone, panel progres).
+   static const double cardRadius = 16;
+ 
++  /// Spacing halaman: jarak antar-bagian dan padding tepi layar.
++  static const double pagePadding = 16;
++  static const double sectionGap = 24;
++  static const double itemGap = 8;
++
+   static ThemeData light() => _build(Brightness.light);
+ 
+   static ThemeData dark() => _build(Brightness.dark);
+ 
++  /// Label judul bagian: kecil, kapital, renggang — penanda struktur,
++  /// bukan judul yang berteriak. Pakai untuk "KIRIM FILE",
++  /// "PERANGKAT SEKITAR", dsb.
++  static TextStyle sectionLabel(BuildContext context) {
++    final theme = Theme.of(context);
++    return theme.textTheme.labelMedium!.copyWith(
++      color: theme.colorScheme.onSurfaceVariant,
++      fontWeight: FontWeight.w700,
++      letterSpacing: 1.2,
++    );
++  }
++
+   static ThemeData _build(Brightness brightness) {
+     final scheme = ColorScheme.fromSeed(
+       seedColor: seedColor,
+@@ -28,7 +52,24 @@
+       colorScheme: scheme,
+       useMaterial3: true,
+     );
++    final text = base.textTheme;
+     return base.copyWith(
++      textTheme: text.copyWith(
++        // Judul layar (nama app di AppBar).
++        titleLarge: text.titleLarge?.copyWith(fontWeight: FontWeight.w700),
++        // Judul kartu / nama perangkat.
++        titleMedium: text.titleMedium?.copyWith(fontWeight: FontWeight.w600),
++        titleSmall: text.titleSmall?.copyWith(fontWeight: FontWeight.w600),
++        // Keterangan sekunder selalu lebih redup dari isi utama.
++        bodySmall: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
++      ),
++      appBarTheme: AppBarTheme(
++        backgroundColor: scheme.surface,
++        foregroundColor: scheme.onSurface,
++        elevation: 0,
++        scrolledUnderElevation: 0,
++        centerTitle: false,
++      ),
+       cardTheme: CardThemeData(
+         elevation: 0,
+         color: scheme.surfaceContainerLow,
+@@ -48,18 +89,48 @@
+           shape: RoundedRectangleBorder(
+             borderRadius: BorderRadius.circular(12),
+           ),
++          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
++          textStyle: const TextStyle(fontWeight: FontWeight.w600),
++        ),
++      ),
++      outlinedButtonTheme: OutlinedButtonThemeData(
++        style: OutlinedButton.styleFrom(
++          shape: RoundedRectangleBorder(
++            borderRadius: BorderRadius.circular(12),
++          ),
++          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+         ),
+       ),
+       inputDecorationTheme: InputDecorationTheme(
+         border: OutlineInputBorder(
+           borderRadius: BorderRadius.circular(12),
+         ),
++        filled: true,
++        fillColor: scheme.surfaceContainerLowest,
+       ),
+       chipTheme: base.chipTheme.copyWith(
+         shape: RoundedRectangleBorder(
+           borderRadius: BorderRadius.circular(999),
+         ),
+       ),
++      progressIndicatorTheme: ProgressIndicatorThemeData(
++        color: scheme.primary,
++        linearTrackColor: scheme.surfaceContainerHighest,
++        borderRadius: BorderRadius.circular(999),
++      ),
++      dividerTheme: DividerThemeData(color: scheme.outlineVariant),
++      expansionTileTheme: const ExpansionTileThemeData(
++        shape: Border(),
++        collapsedShape: Border(),
++        tilePadding: EdgeInsets.zero,
++        childrenPadding: EdgeInsets.only(bottom: 8),
++      ),
++      snackBarTheme: SnackBarThemeData(
++        behavior: SnackBarBehavior.floating,
++        shape: RoundedRectangleBorder(
++          borderRadius: BorderRadius.circular(12),
++        ),
++      ),
+     );
+   }
+ }
+diff -ruN a/lib/ui/widgets/peer_card.dart b/lib/ui/widgets/peer_card.dart
+--- a/lib/ui/widgets/peer_card.dart	2026-12-17 10:47:30.525254611 +0000
++++ b/lib/ui/widgets/peer_card.dart	2026-12-17 10:47:30.948713598 +0000
+@@ -4,21 +4,29 @@
+ import '../../features/discovery/peer.dart';
+ import '../theme/mesh_theme.dart';
+ 
+-/// Status peer untuk tampilan (Poin 2: Trusted / Baru / Sedang Transfer).
++/// Status perangkat untuk tampilan.
+ enum PeerCardStatus {
+-  /// Sudah pairing: auto-accept + clipboard mesh boleh.
++  /// Sudah pairing: kiriman diterima otomatis + sinkron clipboard boleh.
+   trusted,
+ 
+   /// Belum pairing: kirim file tetap bisa, tapi penerima memutuskan
+   /// lewat pop-up manual di perangkatnya.
+   baru,
+ 
+-  /// Sedang ada transfer aktif dengan peer ini.
++  /// Sedang ada transfer aktif dengan perangkat ini.
+   transferring,
+ }
+ 
+-/// Kartu satu perangkat di panel daftar peer (menggantikan chip radar
+-/// `_PeerChip` di `app.dart` v0.2.5).
++/// Kartu satu perangkat di daftar "Perangkat sekitar" (v0.2.8).
++///
++/// Perbaikan dari v0.2.7 (audit UX Aoi):
++/// - Subjudul bahasa manusia ("Windows · Terpercaya — diterima
++///   otomatis"), bukan `os · host:port`; alamat teknis pindah ke
++///   tooltip avatar.
++/// - Terpilih tidak hanya beda warna: ada ikon centang + label
++///   "Tujuan" dan semantics terpilih.
++/// - Pairing tombol berlabel teks "Pairing", bukan ikon rantai
++///   tanpa label (README menyuruh menekan "Pairing").
+ ///
+ /// Widget ini murni tampilan: status dihitung pemanggil dari
+ /// controller (`isTrustedPeer`, progres aktif), aksi diteruskan lewat
+@@ -37,94 +45,148 @@
+   final PeerCardStatus status;
+   final bool selected;
+ 
+-  /// Pilih/batal pilih peer sebagai tujuan kirim.
++  /// Pilih/batal pilih perangkat sebagai tujuan kirim.
+   final VoidCallback? onTap;
+ 
+   /// Mulai pairing; null = tombol tidak ditampilkan
+-  /// (sudah trusted / sedang transfer).
++  /// (sudah terpercaya / sedang transfer).
+   final VoidCallback? onPairing;
+ 
+   ({String label, IconData icon, Color Function(ColorScheme) color})
+       get _badge => switch (status) {
+             PeerCardStatus.trusted => (
+-                label: 'Trusted',
++                label: 'Terpercaya',
+                 icon: Icons.verified_user,
+                 color: (scheme) => scheme.primary,
+               ),
+             PeerCardStatus.baru => (
+-                label: 'Baru',
++                label: 'Belum pairing',
+                 icon: Icons.person_add_alt,
+                 color: (scheme) => scheme.tertiary,
+               ),
+             PeerCardStatus.transferring => (
+-                label: 'Sedang Transfer',
++                label: 'Sedang transfer',
+                 icon: Icons.swap_vert,
+                 color: (scheme) => scheme.secondary,
+               ),
+           };
+ 
++  String get _osLabel => switch (peer.os.toLowerCase()) {
++        'windows' => 'Windows',
++        'android' => 'Android',
++        'linux' => 'Linux',
++        'macos' => 'macOS',
++        _ => peer.os,
++      };
++
++  /// Penjelasan satu baris apa arti status ini buat pengguna.
++  String get _statusHint => switch (status) {
++        PeerCardStatus.trusted => 'diterima otomatis',
++        PeerCardStatus.baru => 'penerima menyetujui manual',
++        PeerCardStatus.transferring => 'transfer sedang berjalan',
++      };
++
+   @override
+   Widget build(BuildContext context) {
+-    final scheme = Theme.of(context).colorScheme;
++    final theme = Theme.of(context);
++    final scheme = theme.colorScheme;
+     final badge = _badge;
+     final badgeColor = badge.color(scheme);
+-    return Card(
+-      color: selected ? scheme.primaryContainer : null,
+-      shape: RoundedRectangleBorder(
+-        borderRadius: BorderRadius.circular(MeshTheme.cardRadius),
+-        side: BorderSide(
+-          color: selected ? scheme.primary : scheme.outlineVariant,
+-          width: selected ? 2 : 1,
++    return Semantics(
++      button: true,
++      selected: selected,
++      label: '${peer.name}, $_osLabel, ${badge.label}'
++          '${selected ? ', tujuan kirim terpilih' : ''}',
++      child: Card(
++        color: selected ? scheme.primaryContainer : null,
++        shape: RoundedRectangleBorder(
++          borderRadius: BorderRadius.circular(MeshTheme.cardRadius),
++          side: BorderSide(
++            color: selected ? scheme.primary : scheme.outlineVariant,
++            width: selected ? 2 : 1,
++          ),
+         ),
+-      ),
+-      child: InkWell(
+-        borderRadius: BorderRadius.circular(MeshTheme.cardRadius),
+-        onTap: onTap,
+-        child: Padding(
+-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+-          child: Row(
+-            children: [
+-              CircleAvatar(
+-                backgroundColor: badgeColor.withValues(alpha: 0.15),
+-                child: Icon(
+-                  peer.os == 'android' ? Icons.smartphone : Icons.computer,
+-                  color: badgeColor,
+-                ),
+-              ),
+-              const SizedBox(width: 12),
+-              Expanded(
+-                child: Column(
+-                  crossAxisAlignment: CrossAxisAlignment.start,
+-                  children: [
+-                    Text(
+-                      peer.name,
+-                      maxLines: 1,
+-                      overflow: TextOverflow.ellipsis,
+-                      style: const TextStyle(fontWeight: FontWeight.w600),
+-                    ),
+-                    Text(
+-                      '${peer.os} · ${peer.host}:${peer.port}',
+-                      maxLines: 1,
+-                      overflow: TextOverflow.ellipsis,
+-                      style: Theme.of(context).textTheme.bodySmall,
++        child: InkWell(
++          borderRadius: BorderRadius.circular(MeshTheme.cardRadius),
++          onTap: onTap,
++          child: Padding(
++            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
++            child: Row(
++              children: [
++                Tooltip(
++                  message: '${peer.host}:${peer.port}',
++                  child: CircleAvatar(
++                    backgroundColor: badgeColor.withValues(alpha: 0.15),
++                    child: Icon(
++                      peer.os == 'android'
++                          ? Icons.smartphone
++                          : Icons.computer,
++                      color: badgeColor,
+                     ),
+-                  ],
++                  ),
+                 ),
+-              ),
+-              const SizedBox(width: 8),
+-              Chip(
+-                avatar: Icon(badge.icon, size: 16, color: badgeColor),
+-                label: Text(badge.label),
+-                visualDensity: VisualDensity.compact,
+-                side: BorderSide(color: badgeColor.withValues(alpha: 0.5)),
+-              ),
+-              if (onPairing != null)
+-                IconButton(
+-                  icon: const Icon(Icons.link),
+-                  tooltip: 'Pairing dengan ${peer.name}',
+-                  onPressed: onPairing,
++                const SizedBox(width: 12),
++                Expanded(
++                  child: Column(
++                    crossAxisAlignment: CrossAxisAlignment.start,
++                    children: [
++                      Row(
++                        children: [
++                          Flexible(
++                            child: Text(
++                              peer.name,
++                              maxLines: 1,
++                              overflow: TextOverflow.ellipsis,
++                              style: theme.textTheme.titleSmall,
++                            ),
++                          ),
++                          if (selected) ...[
++                            const SizedBox(width: 6),
++                            Icon(Icons.check_circle,
++                                size: 16, color: scheme.primary),
++                            const SizedBox(width: 2),
++                            Text(
++                              'Tujuan',
++                              style: theme.textTheme.labelMedium?.copyWith(
++                                color: scheme.primary,
++                                fontWeight: FontWeight.w700,
++                              ),
++                            ),
++                          ],
++                        ],
++                      ),
++                      const SizedBox(height: 2),
++                      Text(
++                        '$_osLabel · ${badge.label} — $_statusHint',
++                        maxLines: 1,
++                        overflow: TextOverflow.ellipsis,
++                        style: theme.textTheme.bodySmall,
++                      ),
++                    ],
++                  ),
+                 ),
+-            ],
++                const SizedBox(width: 8),
++                if (onPairing != null)
++                  OutlinedButton.icon(
++                    onPressed: onPairing,
++                    icon: const Icon(Icons.link, size: 16),
++                    label: const Text('Pairing'),
++                    style: OutlinedButton.styleFrom(
++                      visualDensity: VisualDensity.compact,
++                      padding: const EdgeInsets.symmetric(
++                          horizontal: 12, vertical: 8),
++                    ),
++                  )
++                else
++                  Chip(
++                    avatar: Icon(badge.icon, size: 16, color: badgeColor),
++                    label: Text(badge.label),
++                    visualDensity: VisualDensity.compact,
++                    side: BorderSide(
++                        color: badgeColor.withValues(alpha: 0.5)),
++                  ),
++              ],
++            ),
+           ),
+         ),
+       ),
+diff -ruN a/lib/ui/widgets/transfer_progress_sheet.dart b/lib/ui/widgets/transfer_progress_sheet.dart
+--- a/lib/ui/widgets/transfer_progress_sheet.dart	2026-12-17 10:47:30.526214601 +0000
++++ b/lib/ui/widgets/transfer_progress_sheet.dart	2026-12-17 10:47:30.948808761 +0000
+@@ -1,32 +1,69 @@
+ // ignore: deprecated_member_use
+ import 'package:flutter/material.dart';
+ 
++import '../../core/errors/user_error_message.dart';
+ import '../../features/transfer/transfer_models.dart';
+ import '../theme/mesh_theme.dart';
+ 
+-/// Panel/floating bar progres transfer real-time (Poin 2):
+-/// kecepatan MB/s, sisa waktu (ETA), dan tombol batal.
++/// Panel progres transfer (v0.2.8): arah + nama file + persen,
++/// file ke-x dari y, kecepatan MB/s, ETA, dan aksi sesuai fase.
++///
++/// Perbaikan dari v0.2.7 (audit UX Aoi):
++/// - Persen angka + "file 2 dari 5" tampil, bukan hanya bar.
++/// - Fase selesai/gagal punya tombol tutup ([onDismiss]) — panel
++///   tidak lagi menempel selamanya menutupi daftar.
++/// - Selesai menerima punya tombol "Buka folder" ([onOpenFolder])
++///   bila pemanggil menyediakannya.
++/// - Error ditampilkan lewat [userErrorMessage], bukan string
++///   exception mentah.
+ ///
+ /// Murni tampilan dari [TransferProgress] terakhir controller.
+-/// [onCancel] null = tombol batal tidak ditampilkan; saat ini
+-/// controller hanya bisa membatalkan kirim keluar
+-/// (`TransferCancelToken`), transfer masuk belum punya jalur batal —
+-/// pemanggil wajib mengosongkan [onCancel] untuk arah menerima,
+-/// jangan menampilkan tombol yang tidak bekerja.
++/// [onCancel] null = tombol batal tidak ditampilkan; controller
++/// hanya bisa membatalkan kirim keluar, transfer masuk belum punya
++/// jalur batal — pemanggil wajib mengosongkan [onCancel] untuk arah
++/// menerima, jangan menampilkan tombol yang tidak bekerja.
+ class TransferProgressSheet extends StatelessWidget {
+   const TransferProgressSheet({
+     super.key,
+     required this.progress,
++    this.peerName,
+     this.onCancel,
++    this.onDismiss,
++    this.onOpenFolder,
+   });
+ 
+   final TransferProgress progress;
++
++  /// Nama perangkat lawan bila pemanggil tahu (kirim keluar:
++  /// perangkat terpilih). Null = tidak ditampilkan.
++  final String? peerName;
++
+   final VoidCallback? onCancel;
+ 
++  /// Tutup panel; hanya ditawarkan pada fase akhir
++  /// (selesai/gagal), tidak saat transfer berjalan.
++  final VoidCallback? onDismiss;
++
++  /// Buka folder terima; hanya ditawarkan setelah menerima selesai.
++  final VoidCallback? onOpenFolder;
++
+   bool get _isActive =>
+       progress.phase == TransferPhase.offering ||
+       progress.phase == TransferPhase.transferring;
+ 
++  bool get _isDone =>
++      progress.phase == TransferPhase.sessionDone ||
++      progress.phase == TransferPhase.fileDone;
++
++  /// Fase benar-benar akhir sesi. `fileDone` BUKAN terminal: pada
++  /// sesi banyak file fase itu muncul di tengah, jadi tombol tutup /
++  /// buka folder hanya ditawarkan di sini.
++  bool get _isTerminal =>
++      progress.phase == TransferPhase.sessionDone ||
++      progress.phase == TransferPhase.failed;
++
++  bool get _isFailed => progress.phase == TransferPhase.failed;
++
+   String get _phaseLabel => switch (progress.phase) {
+         TransferPhase.offering => 'menunggu persetujuan',
+         TransferPhase.transferring => 'berjalan',
+@@ -47,8 +84,24 @@
+ 
+   @override
+   Widget build(BuildContext context) {
+-    final scheme = Theme.of(context).colorScheme;
++    final theme = Theme.of(context);
++    final scheme = theme.colorScheme;
+     final sending = progress.direction == TransferDirection.sending;
++    final fraction = progress.overallFraction;
++    final percent =
++        fraction == null ? null : (fraction * 100).round().clamp(0, 100);
++    final titleIcon = _isFailed
++        ? Icons.error_outline
++        : _isDone
++            ? Icons.check_circle_outline
++            : sending
++                ? Icons.upload
++                : Icons.download;
++    final titleColor = _isFailed
++        ? scheme.error
++        : _isDone
++            ? scheme.primary
++            : scheme.onSurface;
+     return Card(
+       color: scheme.surfaceContainerHigh,
+       child: Padding(
+@@ -59,7 +112,7 @@
+           children: [
+             Row(
+               children: [
+-                Icon(sending ? Icons.upload : Icons.download, size: 20),
++                Icon(titleIcon, size: 20, color: titleColor),
+                 const SizedBox(width: 8),
+                 Expanded(
+                   child: Text(
+@@ -67,34 +120,77 @@
+                     '${progress.fileName} — $_phaseLabel',
+                     maxLines: 1,
+                     overflow: TextOverflow.ellipsis,
+-                    style: const TextStyle(fontWeight: FontWeight.w600),
++                    style: theme.textTheme.titleSmall,
+                   ),
+                 ),
++                if (percent != null)
++                  Padding(
++                    padding: const EdgeInsets.only(right: 4),
++                    child: Text(
++                      '$percent%',
++                      style: theme.textTheme.titleSmall
++                          ?.copyWith(color: titleColor),
++                    ),
++                  ),
+                 if (_isActive && onCancel != null)
+                   IconButton(
+                     icon: const Icon(Icons.cancel),
+                     tooltip: 'Batalkan transfer',
+                     onPressed: onCancel,
+                   ),
++                if (_isTerminal && onDismiss != null)
++                  IconButton(
++                    icon: const Icon(Icons.close),
++                    tooltip: 'Tutup panel progres',
++                    onPressed: onDismiss,
++                  ),
+               ],
+             ),
+             const SizedBox(height: 8),
+-            LinearProgressIndicator(value: progress.overallFraction),
++            Semantics(
++              label: percent == null
++                  ? 'Progres transfer'
++                  : 'Progres transfer $percent persen',
++              child: LinearProgressIndicator(
++                value: fraction,
++                color: _isFailed ? scheme.error : null,
++              ),
++            ),
+             const SizedBox(height: 6),
+             Text(
+-              '${formatBytes(progress.overallBytes)} / '
+-              '${formatBytes(progress.overallTotalBytes)} · '
+-              '${progress.megabytesPerSecond.toStringAsFixed(1)} MB/s · '
+-              '${_etaLabel()}',
+-              style: Theme.of(context).textTheme.bodySmall,
++              [
++                if (peerName != null)
++                  sending ? 'ke $peerName' : 'dari $peerName',
++                if (progress.fileCount > 1)
++                  'file ${progress.fileIndex + 1} dari '
++                      '${progress.fileCount}',
++                '${formatBytes(progress.overallBytes)} / '
++                    '${formatBytes(progress.overallTotalBytes)}',
++                if (_isActive)
++                  '${progress.megabytesPerSecond.toStringAsFixed(1)} MB/s',
++                if (_isActive) _etaLabel(),
++              ].join(' · '),
++              style: theme.textTheme.bodySmall,
+             ),
+-            if (progress.phase == TransferPhase.failed &&
+-                progress.error != null)
++            if (_isFailed && progress.error != null)
+               Padding(
+                 padding: const EdgeInsets.only(top: 4),
+                 child: Text(
+-                  '${progress.error}',
+-                  style: TextStyle(color: scheme.error),
++                  userErrorMessage(progress.error!,
++                      action: sending ? 'mengirim' : 'menerima'),
++                  style: theme.textTheme.bodySmall
++                      ?.copyWith(color: scheme.error),
++                ),
++              ),
++            if (progress.phase == TransferPhase.sessionDone &&
++                !sending &&
++                onOpenFolder != null)
++              Padding(
++                padding: const EdgeInsets.only(top: 8),
++                child: OutlinedButton.icon(
++                  onPressed: onOpenFolder,
++                  icon: const Icon(Icons.folder_open_outlined, size: 18),
++                  label: const Text('Buka folder terima'),
+                 ),
+               ),
+           ],
+diff -ruN a/pubspec.yaml b/pubspec.yaml
+--- a/pubspec.yaml	2026-12-17 10:47:30.739254605 +0000
++++ b/pubspec.yaml	2026-12-17 10:47:31.125223258 +0000
+@@ -1,7 +1,7 @@
+ name: lan_file_drop_mesh
+ description: "MeshDrop — kirim file dan sinkron clipboard antar perangkat di jaringan lokal, tanpa internet/login/input IP manual."
+ publish_to: "none"
+-version: 0.2.7+11
++version: 0.2.8+12
+ 
+ environment:
+   # tray_manager 0.9.2 menuntut Flutter >= 3.50 / Dart ^3.14 (cek pub.dev
+diff -ruN a/test/pending_queue_reference_test.dart b/test/pending_queue_reference_test.dart
+--- a/test/pending_queue_reference_test.dart	1970-01-01 00:00:00.000000000 +0000
++++ b/test/pending_queue_reference_test.dart	2026-12-17 10:47:31.024212735 +0000
+@@ -0,0 +1,296 @@
++import 'dart:convert';
++import 'dart:io';
++
++import 'package:flutter_test/flutter_test.dart';
++import 'package:lan_file_drop_mesh/app/pending_queue.dart';
++import 'package:lan_file_drop_mesh/core/errors/user_error_message.dart';
++import 'package:lan_file_drop_mesh/core/platform/dropped_content.dart';
++
++/// Jalur referensi `localPath` antrean review (v0.2.8, keputusan
++/// final Raphael opsi A): entri ber-`localPath` tidak disalin ke
++/// staging, hapus/Kosongkan tidak menyentuh file asli, dan file
++/// asli yang hilang/berubah sebelum Kirim gagal jujur lewat
++/// `userErrorMessage`. Staging hanya untuk entri tanpa `localPath`.
++void main() {
++  late Directory tempDir;
++  late Directory originalsDir;
++  late String stagingRoot;
++
++  setUp(() async {
++    tempDir = await Directory.systemTemp.createTemp('meshdrop_queue_');
++    originalsDir = Directory('${tempDir.path}/asli');
++    await originalsDir.create(recursive: true);
++    stagingRoot = '${tempDir.path}/support/staging/';
++  });
++
++  tearDown(() async {
++    if (await tempDir.exists()) {
++      await tempDir.delete(recursive: true);
++    }
++  });
++
++  Future<File> writeOriginal(String name, String contents) async {
++    final file = File('${originalsDir.path}/$name');
++    await file.writeAsString(contents);
++    return file;
++  }
++
++  DroppedEntry entryFor(File file) => DroppedEntry(
++        name: file.uri.pathSegments.last,
++        relativePath: file.uri.pathSegments.last,
++        mimeType: 'application/octet-stream',
++        localPath: file.path,
++        openRead: file.openRead,
++      );
++
++  DroppedEntry entryWithoutPath(String name, String contents) =>
++      DroppedEntry(
++        name: name,
++        relativePath: name,
++        mimeType: 'application/octet-stream',
++        openRead: () => Stream.value(utf8.encode(contents)),
++      );
++
++  Future<String> readEntry(DroppedEntry entry) async =>
++      utf8.decode(await entry.openRead().expand((chunk) => chunk).toList());
++
++  test('entri ber-localPath diantrekan sebagai referensi, tanpa '
++      'salinan staging', () async {
++    final original = await writeOriginal('besar.bin', 'isi asli');
++
++    final queued = await PendingQueue.queueEntries(
++      [entryFor(original)],
++      stagingRoot: stagingRoot,
++    );
++
++    expect(queued, hasLength(1));
++    expect(queued.single.localPath, original.path);
++    expect(queued.single.sizeBytes, await original.length());
++    expect(queued.single.referenceSizeBytes, await original.length());
++    expect(queued.single.referenceModifiedAt, isNotNull);
++    expect(await readEntry(queued.single), 'isi asli');
++    // Tidak ada folder staging yang dibuat sama sekali.
++    expect(await Directory(stagingRoot).exists(), isFalse);
++  });
++
++  test('entri tanpa localPath tetap disalin ke staging', () async {
++    final queued = await PendingQueue.queueEntries(
++      [entryWithoutPath('share.txt', 'dari share')],
++      stagingRoot: stagingRoot,
++    );
++
++    expect(queued.single.localPath, startsWith(stagingRoot));
++    expect(queued.single.referenceSizeBytes, isNull);
++    expect(await readEntry(queued.single), 'dari share');
++  });
++
++  test('localPath yang bukan file nyata jatuh ke staging', () async {
++    final ghost = DroppedEntry(
++      name: 'hantu.txt',
++      relativePath: 'hantu.txt',
++      mimeType: 'text/plain',
++      localPath: '${originalsDir.path}/tidak-ada.txt',
++      openRead: () => Stream.value(utf8.encode('tetap bisa')),
++    );
++
++    final queued = await PendingQueue.queueEntries(
++      [ghost],
++      stagingRoot: stagingRoot,
++    );
++
++    expect(queued.single.localPath, startsWith(stagingRoot));
++    expect(await readEntry(queued.single), 'tetap bisa');
++  });
++
++  test('hapus satu entri + Kosongkan tidak menyentuh file asli, '
++      'salinan staging terhapus', () async {
++    final original = await writeOriginal('jangan-dihapus.txt', 'asli');
++    final queued = await PendingQueue.queueEntries(
++      [entryFor(original), entryWithoutPath('share.txt', 'staging')],
++      stagingRoot: stagingRoot,
++    );
++    final stagedPath = queued[1].localPath!;
++    expect(await File(stagedPath).exists(), isTrue);
++
++    // Tombol x pada entri referensi: file asli harus utuh.
++    await PendingQueue.deleteQueuedEntryFile(
++      queued[0],
++      stagingRoot: stagingRoot,
++    );
++    expect(await original.exists(), isTrue);
++    expect(await original.readAsString(), 'asli');
++
++    // Kosongkan / bersih-bersih setelah Kirim: hanya staging.
++    await PendingQueue.deleteQueuedEntryFiles(
++      queued,
++      stagingRoot: stagingRoot,
++    );
++    expect(await original.exists(), isTrue);
++    expect(await File(stagedPath).exists(), isFalse);
++  });
++
++  test('validasi lolos bila file asli tidak berubah', () async {
++    final original = await writeOriginal('tetap.txt', 'sama');
++    final queued = await PendingQueue.queueEntries(
++      [entryFor(original), entryWithoutPath('share.txt', 'staging')],
++      stagingRoot: stagingRoot,
++    );
++
++    await PendingQueue.validateReferences(
++      queued,
++      stagingRoot: stagingRoot,
++    );
++  });
++
++  test('file asli hilang sebelum Kirim: gagal jujur lewat '
++      'userErrorMessage, tanpa path mentah', () async {
++    final original = await writeOriginal('hilang.txt', 'sebentar');
++    final queued = await PendingQueue.queueEntries(
++      [entryFor(original)],
++      stagingRoot: stagingRoot,
++    );
++    await original.delete();
++
++    Object? error;
++    try {
++      await PendingQueue.validateReferences(
++        queued,
++        stagingRoot: stagingRoot,
++      );
++    } catch (e) {
++      error = e;
++    }
++
++    expect(error, isA<FileSystemException>());
++    final message = userErrorMessage(error!, action: 'mengirim');
++    expect(message, contains('sudah tidak ada sejak masuk antrean'));
++    // Nama file bermasalah disebut, path mentahnya tidak.
++    expect(message, contains('"hilang.txt"'));
++    expect(message, isNot(contains(original.path)));
++  });
++
++  test('file asli berubah sebelum Kirim: gagal jujur lewat '
++      'userErrorMessage', () async {
++    final original = await writeOriginal('berubah.txt', 'versi satu');
++    final queued = await PendingQueue.queueEntries(
++      [entryFor(original)],
++      stagingRoot: stagingRoot,
++    );
++    await original.writeAsString('versi dua yang lebih panjang');
++
++    Object? error;
++    try {
++      await PendingQueue.validateReferences(
++        queued,
++        stagingRoot: stagingRoot,
++      );
++    } catch (e) {
++      error = e;
++    }
++
++    expect(error, isA<FileSystemException>());
++    final message = userErrorMessage(error!, action: 'mengirim');
++    expect(message, contains('berubah sejak masuk antrean'));
++    expect(message, contains('"berubah.txt"'));
++    expect(message, isNot(contains(original.path)));
++  });
++
++  test('guard staging: path asli bukan staging, salinan staging iya',
++      () {
++    expect(
++      PendingQueue.isStagingPath(
++        '${originalsDir.path}/file.txt',
++        stagingRoot,
++      ),
++      isFalse,
++    );
++    expect(
++      PendingQueue.isStagingPath(
++        '${stagingRoot}123/0_file.txt',
++        stagingRoot,
++      ),
++      isTrue,
++    );
++    expect(PendingQueue.isStagingPath(null, stagingRoot), isFalse);
++    expect(PendingQueue.isStagingPath('', stagingRoot), isFalse);
++  });
++
++  test('guard staging Windows: separator campuran tetap dikenali, '
++      'file asli dan folder saudara tidak', () {
++    // Akar seperti dibangun di Windows: app-support ber-backslash.
++    const rootBackslash =
++        r'C:\Users\matt\AppData\Roaming\MeshDrop\staging\';
++    // Salinan staging seperti dikembalikan File.path di Windows.
++    expect(
++      PendingQueue.isStagingPath(
++        r'C:\Users\matt\AppData\Roaming\MeshDrop\staging\123\0_file.txt',
++        rootBackslash,
++      ),
++      isTrue,
++    );
++    // Akar campuran (support ber-\, potongan staging ber-/) dan
++    // path salinan ber-/ semua: kombinasi yang dulu gagal.
++    expect(
++      PendingQueue.isStagingPath(
++        'C:/Users/matt/AppData/Roaming/MeshDrop/staging/123/0_file.txt',
++        r'C:\Users\matt\AppData\Roaming\MeshDrop/staging/',
++      ),
++      isTrue,
++    );
++    expect(
++      PendingQueue.isStagingPath(
++        r'C:\Users\matt\AppData\Roaming\MeshDrop\staging\123\0_file.txt',
++        'C:/Users/matt/AppData/Roaming/MeshDrop/staging/',
++      ),
++      isTrue,
++    );
++    // Windows tidak peka huruf besar/kecil.
++    expect(
++      PendingQueue.isStagingPath(
++        r'c:\users\MATT\appdata\roaming\meshdrop\STAGING\123\0_file.txt',
++        rootBackslash,
++      ),
++      isTrue,
++    );
++    // Akar tanpa separator penutup juga diterima.
++    expect(
++      PendingQueue.isStagingPath(
++        r'C:\Users\matt\AppData\Roaming\MeshDrop\staging\123\0_file.txt',
++        r'C:\Users\matt\AppData\Roaming\MeshDrop\staging',
++      ),
++      isTrue,
++    );
++    // File asli pengguna di luar staging: tidak boleh disentuh.
++    expect(
++      PendingQueue.isStagingPath(
++        r'C:\Users\matt\Documents\file.txt',
++        rootBackslash,
++      ),
++      isFalse,
++    );
++    // Folder saudara berawalan sama bukan staging.
++    expect(
++      PendingQueue.isStagingPath(
++        r'C:\Users\matt\AppData\Roaming\MeshDrop\staging2\file.txt',
++        rootBackslash,
++      ),
++      isFalse,
++    );
++    // Keluar lewat .. dari staging bukan staging.
++    expect(
++      PendingQueue.isStagingPath(
++        r'C:\Users\matt\AppData\Roaming\MeshDrop\staging\..\asli\file.txt',
++        rootBackslash,
++      ),
++      isFalse,
++    );
++    // Akar staging itu sendiri bukan salinan.
++    expect(
++      PendingQueue.isStagingPath(
++        r'C:\Users\matt\AppData\Roaming\MeshDrop\staging',
++        rootBackslash,
++      ),
++      isFalse,
++    );
++  });
++}
+diff -ruN a/test/ui_v028_widgets_test.dart b/test/ui_v028_widgets_test.dart
+--- a/test/ui_v028_widgets_test.dart	1970-01-01 00:00:00.000000000 +0000
++++ b/test/ui_v028_widgets_test.dart	2026-12-17 10:47:31.023254598 +0000
+@@ -0,0 +1,149 @@
++// ignore: deprecated_member_use
++import 'package:flutter/material.dart';
++import 'package:flutter_test/flutter_test.dart';
++import 'package:lan_file_drop_mesh/features/discovery/peer.dart';
++import 'package:lan_file_drop_mesh/features/transfer/transfer_models.dart';
++import 'package:lan_file_drop_mesh/ui/peer_empty_state.dart';
++import 'package:lan_file_drop_mesh/ui/widgets/peer_card.dart';
++import 'package:lan_file_drop_mesh/ui/widgets/transfer_progress_sheet.dart';
++
++const _peer = Peer(
++  id: 'peer-1',
++  name: 'LAPTOP-MATT',
++  os: 'windows',
++  appVersion: '0.2.7',
++  host: '192.168.1.10',
++  port: 53317,
++  lastSeenMs: 0,
++);
++
++TransferProgress _progress({
++  TransferPhase phase = TransferPhase.transferring,
++  TransferDirection direction = TransferDirection.sending,
++  Object? error,
++}) {
++  return TransferProgress(
++    direction: direction,
++    phase: phase,
++    sessionId: 'sesi-1',
++    fileName: 'laporan.pdf',
++    fileIndex: 1,
++    fileCount: 5,
++    fileBytes: 512,
++    fileTotalBytes: 1024,
++    overallBytes: 1536,
++    overallTotalBytes: 3072,
++    bytesPerSecond: 10 * 1024 * 1024,
++    error: error,
++  );
++}
++
++Widget _host(Widget child) =>
++    MaterialApp(home: Scaffold(body: child));
++
++void main() {
++  group('PeerCard v0.2.8', () {
++    testWidgets('subjudul bahasa manusia, tanpa host:port',
++        (tester) async {
++      await tester.pumpWidget(_host(PeerCard(
++        peer: _peer,
++        status: PeerCardStatus.trusted,
++        selected: false,
++        onTap: () {},
++      )));
++      expect(find.textContaining('Windows · Terpercaya'), findsOneWidget);
++      expect(find.textContaining('192.168.1.10'), findsNothing);
++    });
++
++    testWidgets('terpilih ditandai label Tujuan, bukan hanya warna',
++        (tester) async {
++      await tester.pumpWidget(_host(PeerCard(
++        peer: _peer,
++        status: PeerCardStatus.trusted,
++        selected: true,
++        onTap: () {},
++      )));
++      expect(find.text('Tujuan'), findsOneWidget);
++      expect(find.byIcon(Icons.check_circle), findsOneWidget);
++    });
++
++    testWidgets('pairing tombol berlabel teks dan bisa ditekan',
++        (tester) async {
++      var pairing = false;
++      await tester.pumpWidget(_host(PeerCard(
++        peer: _peer,
++        status: PeerCardStatus.baru,
++        selected: false,
++        onTap: () {},
++        onPairing: () => pairing = true,
++      )));
++      expect(find.text('Pairing'), findsOneWidget);
++      expect(find.textContaining('Belum pairing'), findsOneWidget);
++      await tester.tap(find.text('Pairing'));
++      expect(pairing, isTrue);
++    });
++  });
++
++  group('TransferProgressSheet v0.2.8', () {
++    testWidgets('menampilkan persen, file x dari y, dan nama tujuan',
++        (tester) async {
++      await tester.pumpWidget(_host(TransferProgressSheet(
++        progress: _progress(),
++        peerName: 'LAPTOP-MATT',
++        onCancel: () {},
++      )));
++      expect(find.text('50%'), findsOneWidget);
++      expect(find.textContaining('file 2 dari 5'), findsOneWidget);
++      expect(find.textContaining('ke LAPTOP-MATT'), findsOneWidget);
++      // Saat berjalan tidak ada tombol tutup.
++      expect(find.byIcon(Icons.close), findsNothing);
++    });
++
++    testWidgets('selesai menerima: ada tutup + buka folder',
++        (tester) async {
++      var dismissed = false;
++      var opened = false;
++      await tester.pumpWidget(_host(TransferProgressSheet(
++        progress: _progress(
++          phase: TransferPhase.sessionDone,
++          direction: TransferDirection.receiving,
++        ),
++        onDismiss: () => dismissed = true,
++        onOpenFolder: () => opened = true,
++      )));
++      await tester.tap(find.text('Buka folder terima'));
++      expect(opened, isTrue);
++      await tester.tap(find.byIcon(Icons.close));
++      expect(dismissed, isTrue);
++    });
++
++    testWidgets('gagal: error manusiawi, bukan exception mentah',
++        (tester) async {
++      await tester.pumpWidget(_host(TransferProgressSheet(
++        progress: _progress(
++          phase: TransferPhase.failed,
++          error: Exception('cannot reach peer 192.168.1.10:53317'),
++        ),
++        onDismiss: () {},
++      )));
++      expect(find.textContaining('Koneksi ke perangkat tujuan terputus'),
++          findsOneWidget);
++      expect(find.textContaining('192.168.1.10'), findsNothing);
++    });
++  });
++
++  group('PeerEmptyState v0.2.8', () {
++    testWidgets('searching menampilkan indikator mencari', (tester) async {
++      await tester.pumpWidget(_host(const PeerEmptyState(searching: true)));
++      expect(find.byType(CircularProgressIndicator), findsOneWidget);
++      expect(find.textContaining('Mencari perangkat'), findsOneWidget);
++    });
++
++    testWidgets('tidak searching menampilkan tips firewall',
++        (tester) async {
++      await tester.pumpWidget(_host(const PeerEmptyState()));
++      expect(find.byType(CircularProgressIndicator), findsNothing);
++      expect(find.textContaining('Belum ada peer'), findsOneWidget);
++    });
++  });
++}

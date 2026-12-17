@@ -238,10 +238,53 @@ class FileTransferClient {
     if (sources.isEmpty) {
       throw const TransferException('nothing to send');
     }
+    // v0.2.8 speed: ONE HttpClient for the whole session
+    // (handshake + offer + every upload) so the pinned TLS
+    // connection is reused via HTTP keep-alive instead of paying
+    // a TCP + TLS handshake (and certificate pin check) per file.
+    // All helpers below fully read their response bodies, which is
+    // what makes the pooled connection reusable. The client is
+    // scoped to this send() call and this peer's pin, and is
+    // force-closed when the session ends, errors, or is cancelled,
+    // so no connection outlives the session it was pinned for.
+    final client = _newClient(
+      expectedTlsFingerprint: expectedTlsFingerprint,
+      onUnpinnedServerCertificate: onUnpinnedServerCertificate,
+    );
+    try {
+      yield* _sendSession(
+        client: client,
+        host: host,
+        port: port,
+        sources: sources,
+        expectedTlsFingerprint: expectedTlsFingerprint,
+        onUnpinnedServerCertificate: onUnpinnedServerCertificate,
+        expectedReceiverFingerprint: expectedReceiverFingerprint,
+        cancelToken: cancelToken,
+      );
+    } finally {
+      client.close(force: true);
+    }
+  }
+
+  Stream<TransferProgress> _sendSession({
+    required HttpClient client,
+    required String host,
+    required int port,
+    required List<TransferSource> sources,
+    String? expectedTlsFingerprint,
+    UnpinnedCertificateCallback? onUnpinnedServerCertificate,
+    String? expectedReceiverFingerprint,
+    TransferCancelToken? cancelToken,
+  }) async* {
+    if (sources.isEmpty) {
+      throw const TransferException('nothing to send');
+    }
     // Fail closed BEFORE the first progress event: a send that can
     // never dial (no pin, no first-contact callback) must surface as
     // an error, not as an 'offering' snapshot followed by an error.
-    // _newClient re-checks this per request as defense in depth.
+    // _newClient already enforced this for the session client;
+    // re-checked here as defense in depth.
     if (!allowPlaintextForTests &&
         expectedTlsFingerprint == null &&
         onUnpinnedServerCertificate == null) {
@@ -295,10 +338,9 @@ class FileTransferClient {
     // Handshake before any file data: single-use nonce from the
     // receiver, signature binding receiver + nonce + manifest hash.
     final handshake = await _postHandshake(
+      client,
       host,
       port,
-      expectedTlsFingerprint: expectedTlsFingerprint,
-      onUnpinnedServerCertificate: onUnpinnedServerCertificate,
     );
     final receiverFingerprint =
         normalizeFingerprint(handshake.serverFingerprint);
@@ -329,11 +371,10 @@ class FileTransferClient {
       signatureBase64: base64.encode(signature),
     );
     final result = await _postOffer(
+      client,
       host,
       port,
       offer,
-      expectedTlsFingerprint: expectedTlsFingerprint,
-      onUnpinnedServerCertificate: onUnpinnedServerCertificate,
     );
     if (!result.accepted ||
         result.sessionToken == null ||
@@ -355,6 +396,7 @@ class FileTransferClient {
       }
       var fileSent = 0;
       await for (final sent in _uploadOne(
+        client: client,
         host: host,
         port: port,
         token: token,
@@ -362,8 +404,6 @@ class FileTransferClient {
         uploadNonce: uploadNonce,
         source: sources[i],
         size: sizes[i],
-        expectedTlsFingerprint: expectedTlsFingerprint,
-        onUnpinnedServerCertificate: onUnpinnedServerCertificate,
         cancelToken: cancelToken,
       )) {
         fileSent = sent;
@@ -387,15 +427,10 @@ class FileTransferClient {
   }
 
   Future<({String nonce, String serverFingerprint})> _postHandshake(
+    HttpClient client,
     String host,
-    int port, {
-    String? expectedTlsFingerprint,
-    UnpinnedCertificateCallback? onUnpinnedServerCertificate,
-  }) async {
-    final client = _newClient(
-      expectedTlsFingerprint: expectedTlsFingerprint,
-      onUnpinnedServerCertificate: onUnpinnedServerCertificate,
-    );
+    int port,
+  ) async {
     try {
       final request =
           await client.postUrl(_uri(host, port, '/peer/handshake'));
@@ -417,22 +452,15 @@ class FileTransferClient {
       );
     } on SocketException catch (e) {
       throw TransferException('cannot reach peer $host:$port (${e.message})');
-    } finally {
-      client.close(force: true);
     }
   }
 
   Future<TransferOfferResult> _postOffer(
+    HttpClient client,
     String host,
     int port,
-    TransferOffer offer, {
-    String? expectedTlsFingerprint,
-    UnpinnedCertificateCallback? onUnpinnedServerCertificate,
-  }) async {
-    final client = _newClient(
-      expectedTlsFingerprint: expectedTlsFingerprint,
-      onUnpinnedServerCertificate: onUnpinnedServerCertificate,
-    );
+    TransferOffer offer,
+  ) async {
     try {
       final request =
           await client.postUrl(_uri(host, port, '/transfer/offer'));
@@ -453,13 +481,12 @@ class FileTransferClient {
       return result;
     } on SocketException catch (e) {
       throw TransferException('cannot reach peer $host:$port (${e.message})');
-    } finally {
-      client.close(force: true);
     }
   }
 
   /// Streams one file; yields cumulative bytes sent for this file.
   Stream<int> _uploadOne({
+    required HttpClient client,
     required String host,
     required int port,
     required String token,
@@ -467,8 +494,6 @@ class FileTransferClient {
     required String uploadNonce,
     required TransferSource source,
     required int size,
-    String? expectedTlsFingerprint,
-    UnpinnedCertificateCallback? onUnpinnedServerCertificate,
     TransferCancelToken? cancelToken,
   }) async* {
     final uploadSignature = await signer.sign(uploadProofPayload(
@@ -477,10 +502,6 @@ class FileTransferClient {
       senderFingerprint: signer.fingerprint,
       fileName: source.name,
     ));
-    final client = _newClient(
-      expectedTlsFingerprint: expectedTlsFingerprint,
-      onUnpinnedServerCertificate: onUnpinnedServerCertificate,
-    );
     try {
       final request =
           await client.postUrl(_uri(host, port, '/transfer/upload'));
@@ -519,8 +540,6 @@ class FileTransferClient {
     } on SocketException catch (e) {
       throw TransferException(
           'connection lost during ${source.name} (${e.message})');
-    } finally {
-      client.close(force: true);
     }
   }
 }

@@ -11,13 +11,15 @@ import '../theme/mesh_theme.dart';
 /// Menampilkan nama perangkat peminta, short fingerprint, PIN 6 angka
 /// yang harus dimasukkan pengguna di perangkat peminta, hitung mundur
 /// masa berlaku PIN (`04:59`, dst.), tombol salin/regenerate, dan
-/// tombol **Terima / Tolak**:
+/// tombol **Saya sudah lihat kodenya / Tolak** (v0.2.8: label lama
+/// "Terima" menyesatkan karena tombol itu hanya menutup pop-up):
 ///
 /// - **Tolak** = batalkan sesi pairing beneran (kode hangus, tidak
 ///   bisa dipakai lagi dari perangkat lawan).
-/// - **Terima** = tutup pop-up, sesi tetap hidup; kode + hitung
-///   mundur tetap tampil di kartu pairing halaman utama sampai
-///   pairing selesai atau pengguna menutupnya dari sana.
+/// - **Saya sudah lihat kodenya** = tutup pop-up, sesi tetap hidup;
+///   kode + hitung mundur tetap tampil di kartu pairing halaman
+///   utama sampai pairing selesai atau pengguna membatalkannya
+///   dari sana.
 ///
 /// PIN sendiri tidak pernah dikirim lewat jaringan oleh UI ini;
 /// yang memverifikasi tetap `PairingService` di sisi penerima.
@@ -155,7 +157,7 @@ class _PairingRequestDialogState extends State<PairingRequestDialog> {
         ),
         FilledButton(
           onPressed: widget.onAccept,
-          child: const Text('Terima'),
+          child: const Text('Saya sudah lihat kodenya'),
         ),
       ],
     );
@@ -163,8 +165,10 @@ class _PairingRequestDialogState extends State<PairingRequestDialog> {
 }
 
 /// Kartu PIN pairing di halaman utama: versi ringkas dialog di atas
-/// setelah pengguna menekan Terima (atau pop-up sudah tertutup).
-/// Hitung mundur + salin/regenerate/tutup yang sama, tanpa modal.
+/// setelah pengguna menutup pop-up (atau pop-up sudah tertutup).
+/// Hitung mundur + salin/regenerate/batal yang sama, tanpa modal.
+/// Tombol batal berlabel jujur "Batalkan pairing" (v0.2.8) karena
+/// menutup kartu ini menghanguskan kode, bukan sekadar menyembunyikan.
 class PairingPinCard extends StatefulWidget {
   const PairingPinCard({
     super.key,
@@ -253,7 +257,7 @@ class _PairingPinCardState extends State<PairingPinCard> {
                 ),
                 TextButton(
                   onPressed: widget.onDismiss,
-                  child: const Text('Tutup'),
+                  child: const Text('Batalkan pairing'),
                 ),
               ],
             ),

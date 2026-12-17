@@ -174,7 +174,16 @@ class LocalTransferServer {
   final DeviceInfo device;
 
   /// Directory received files are written to (created on [start]).
-  final Directory downloadDirectory;
+  /// Mutable since v0.2.7 so the receive-folder setting applies
+  /// without restarting the server; an upload already streaming
+  /// keeps the target path it started with.
+  Directory downloadDirectory;
+
+  /// Point future received files at [directory] (created if needed).
+  Future<void> updateDownloadDirectory(Directory directory) async {
+    await directory.create(recursive: true);
+    downloadDirectory = directory;
+  }
 
   /// This device's certificate fingerprint (normalized SHA-256 hex).
   final String ownFingerprint;

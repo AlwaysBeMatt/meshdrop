@@ -14,6 +14,7 @@ import '../core/platform/device_identity_service.dart'
     hide formatFingerprint, normalizeFingerprint;
 import '../core/platform/dropped_content.dart';
 import '../core/platform/ecdsa_p256_verifier.dart';
+import '../core/platform/receive_folder.dart';
 import '../core/platform/share_intent_service.dart';
 import '../core/platform/tray_service.dart';
 import '../core/server/local_transfer_server.dart';
@@ -31,6 +32,7 @@ import '../features/pairing/trusted_device_store.dart'
 import '../features/transfer/file_transfer_client.dart';
 import '../features/transfer/transfer_models.dart';
 import '../features/transfer/transfer_security.dart';
+import 'pending_queue.dart';
 
 /// Trusted-device list persisted in platform secure storage as one
 /// JSON string (atomic single write, per Aoi/Hana integration notes).
@@ -84,7 +86,7 @@ class _OutgoingPairing {
 /// khusus trusted. Tanpa secure storage aplikasi gagal mulai
 /// (fail-closed), tidak ada fallback plaintext.
 class AppController extends ChangeNotifier {
-  static const String appVersion = '0.2.6';
+  static const String appVersion = '0.2.7';
 
   String status = 'Menyiapkan…';
   String deviceName = Platform.localHostname;
@@ -93,6 +95,18 @@ class AppController extends ChangeNotifier {
   List<Peer> peers = const [];
   String? selectedPeerId;
   bool clipboardEnabled = false;
+
+  /// Folder terima file yang sedang aktif (v0.2.7) dan folder
+  /// default-nya (`Downloads/MeshDrop` di desktop). Pengguna bisa
+  /// menggantinya, mis. ke `D:\MeshDrop`; pilihan tersimpan di
+  /// `receive_folder.txt` di folder support aplikasi.
+  String? receiveFolderPath;
+  String? defaultReceiveFolderPath;
+  bool get isCustomReceiveFolder =>
+      receiveFolderPath != null &&
+      defaultReceiveFolderPath != null &&
+      receiveFolderPath != defaultReceiveFolderPath;
+  Directory? _supportDir;
   TransferProgress? lastProgress;
   TransferOffer? pendingOffer;
   List<DroppedEntry> pendingEntries = const [];
@@ -235,12 +249,80 @@ class AppController extends ChangeNotifier {
     return Directory('$base/MeshDrop');
   }
 
+  File? get _receiveFolderFile => _supportDir == null
+      ? null
+      : File('${_supportDir!.path}/receive_folder.txt');
+
+  /// Ganti folder terima file (v0.2.7). Berlaku langsung untuk
+  /// file berikutnya, tanpa restart, dan tersimpan permanen.
+  /// Mengembalikan `null` bila berhasil, atau pesan kesalahan.
+  Future<String?> setReceiveFolder(String rawPath) async {
+    final path = normalizeReceiveFolderPath(rawPath);
+    if (path == null) return 'Isi dulu path foldernya, mis. D:\\MeshDrop.';
+    final file = _receiveFolderFile;
+    if (file == null) return 'Aplikasi belum siap, coba sebentar lagi.';
+    final error = await ensureWritableReceiveFolder(path);
+    if (error != null) return error;
+    try {
+      await file.writeAsString(path, flush: true);
+      await _server?.updateDownloadDirectory(Directory(path));
+    } catch (e) {
+      return 'Gagal menyimpan setting folder: $e';
+    }
+    receiveFolderPath = path;
+    _addLog('Folder terima file diganti ke $path');
+    notifyListeners();
+    return null;
+  }
+
+  /// Kembalikan folder terima ke default (`Downloads/MeshDrop`).
+  /// Mengembalikan `null` bila berhasil, atau pesan kesalahan.
+  Future<String?> resetReceiveFolder() async {
+    final fallback = defaultReceiveFolderPath;
+    if (fallback == null) return 'Aplikasi belum siap, coba sebentar lagi.';
+    final error = await ensureWritableReceiveFolder(fallback);
+    if (error != null) return error;
+    try {
+      final file = _receiveFolderFile;
+      if (file != null && await file.exists()) await file.delete();
+      await _server?.updateDownloadDirectory(Directory(fallback));
+    } catch (e) {
+      return 'Gagal mereset setting folder: $e';
+    }
+    receiveFolderPath = fallback;
+    _addLog('Folder terima file dikembalikan ke default: $fallback');
+    notifyListeners();
+    return null;
+  }
+
   Future<void> start() async {
     try {
       final supportDir = await getApplicationSupportDirectory();
+      _supportDir = supportDir;
       await _sweepStaleStaging(supportDir);
       deviceId = await _loadOrCreateDeviceId(supportDir);
-      final downloadDir = await _downloadDirectory();
+      final defaultDir = await _downloadDirectory();
+      defaultReceiveFolderPath = defaultDir.path;
+      var downloadDir = defaultDir;
+      // Folder terima pilihan pengguna (v0.2.7): dipakai bila
+      // masih bisa dibuat/ditulis; bila drive-nya hilang atau
+      // tidak bisa ditulis, jatuh ke default dan dicatat di log
+      // (jangan sampai aplikasi gagal mulai gara-gara setting).
+      final savedFile = _receiveFolderFile;
+      if (savedFile != null && await savedFile.exists()) {
+        final saved =
+            normalizeReceiveFolderPath(await savedFile.readAsString());
+        if (saved != null) {
+          final error = await ensureWritableReceiveFolder(saved);
+          if (error == null) {
+            downloadDir = Directory(saved);
+          } else {
+            _addLog('Folder terima tersimpan tidak bisa dipakai '
+                '($error); pakai default ${defaultDir.path}.');
+          }
+        }
+      }
+      receiveFolderPath = downloadDir.path;
 
       // Identitas + trusted list dulu, sebelum server menerima apa pun.
       // Secure storage gagal = gagal mulai (fail-closed).
@@ -402,7 +484,7 @@ class AppController extends ChangeNotifier {
       }
 
       status = 'Online sebagai $deviceName (port $serverPort)';
-      _addLog('Siap. Pilih peer, lalu drop file ke area radar untuk kirim.');
+      _addLog('Siap. Drop file ke area Kirim file, periksa antrean "Siap dikirim", lalu pilih perangkat tujuan dan tekan Kirim.');
       notifyListeners();
     } catch (error) {
       status = 'Gagal mulai: $error';
@@ -450,97 +532,114 @@ class AppController extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Drop desktop / Share Sheet Android masuk sini. Bila peer sudah
-  /// dipilih langsung dikirim; bila belum, ditahan sebagai antrean.
+  /// Akar folder staging antrean di app-support. Hanya path di
+  /// bawah akar ini yang boleh dihapus aplikasi; file asli entri
+  /// referensi tidak pernah disentuh (guard di [PendingQueue]).
+  Future<String> _stagingRoot() async {
+    final supportDir = await getApplicationSupportDirectory();
+    // Separator platform (bukan '/' paksa): di Windows path
+    // app-support ber-'\', dan guard staging membandingkan
+    // prefix — PendingQueue.isStagingPath juga menormalisasi
+    // separator sebagai pengaman kedua.
+    final sep = Platform.pathSeparator;
+    return '${supportDir.path}${sep}staging$sep';
+  }
+
+  /// Drop desktop / Share Sheet Android masuk sini.
+  ///
+  /// v0.2.8 (P0 audit UX Aoi, disetujui Raphael): drop TIDAK pernah
+  /// langsung terkirim, termasuk bila peer sudah dipilih. Semua
+  /// entri masuk antrean "Siap dikirim" dulu supaya pengguna bisa
+  /// memeriksa nama/ukuran/tujuan dan menghapus entri yang salah;
+  /// pengiriman hanya terjadi lewat [sendPendingToSelected] dari
+  /// tombol eksplisit. Satu perilaku untuk semua drop, tidak ada
+  /// lagi jalur diam-diam terkirim.
+  ///
+  /// Keputusan final Raphael (opsi A): entri yang punya `localPath`
+  /// diantrekan sebagai referensi file asli, TIDAK disalin ke
+  /// staging — file besar tidak digandakan di disk sebelum Kirim.
+  /// Staging hanya untuk entri tanpa `localPath`. File asli yang
+  /// hilang/berubah sebelum Kirim digagalkan jujur di
+  /// [sendPendingToSelected] lewat `userErrorMessage`.
   Future<void> handleIncomingEntries(List<DroppedEntry> entries) async {
+    if (entries.isEmpty) return;
+    // Drop berikutnya menambah antrean, bukan menimpa yang lama
+    // (catatan Aoi v0.1.1).
+    final queued = await PendingQueue.queueEntries(
+      entries,
+      stagingRoot: await _stagingRoot(),
+    );
+    pendingEntries = [...pendingEntries, ...queued];
     final peer = selectedPeer;
-    if (peer == null) {
-      // Akses desktop_drop 0.9.x lepas setelah onDrop selesai (Aoi):
-      // salin ke staging milik aplikasi selagi handler masih aktif,
-      // jangan antrekan openRead mentah.
-      // Drop berikutnya menambah antrean, bukan menimpa yang lama
-      // (catatan Aoi v0.1.1).
-      final staged = await _stageEntries(entries);
-      pendingEntries = [...pendingEntries, ...staged];
-      _addLog('${pendingEntries.length} file menunggu — '
-          'pilih peer tujuan dulu.');
-      notifyListeners();
-      return;
-    }
-    await sendEntries(peer, entries);
+    _addLog(peer == null
+        ? '${pendingEntries.length} file siap dikirim — '
+            'periksa antreannya, lalu pilih perangkat tujuan.'
+        : '${pendingEntries.length} file siap dikirim ke ${peer.name} — '
+            'periksa antreannya, lalu tekan Kirim.');
+    notifyListeners();
   }
 
-  Future<List<DroppedEntry>> _stageEntries(List<DroppedEntry> entries) async {
-    final supportDir = await getApplicationSupportDirectory();
-    final staging = Directory(
-        '${supportDir.path}/staging/${DateTime.now().millisecondsSinceEpoch}');
-    await staging.create(recursive: true);
-    final staged = <DroppedEntry>[];
-    var index = 0;
-    try {
-    for (final entry in entries) {
-      final safeName = entry.name.replaceAll(RegExp(r'[/\\]'), '_');
-      final file = File('${staging.path}/${index++}_$safeName');
-      final sink = file.openWrite();
-      try {
-        await sink.addStream(entry.openRead());
-      } finally {
-        await sink.close();
-      }
-      staged.add(DroppedEntry(
-        name: entry.name,
-        relativePath: entry.relativePath,
-        mimeType: entry.mimeType,
-        sizeBytes: await file.length(),
-        localPath: file.path,
-        openRead: file.openRead,
-      ));
-    }
-    } catch (_) {
-      // Staging gagal di tengah: jangan tinggalkan salinan parsial,
-      // termasuk file yang sedang disalin dan belum masuk daftar.
-      try {
-        await staging.delete(recursive: true);
-      } catch (_) {}
-      rethrow;
-    }
-    return staged;
+  /// Hapus satu entri dari antrean "Siap dikirim" (tombol x per
+  /// file). Salinan staging entri itu saja yang dihapus; file asli
+  /// entri referensi dan entri lain dari drop yang sama tidak
+  /// disentuh.
+  Future<void> removePendingEntry(DroppedEntry entry) async {
+    final index = pendingEntries.indexWhere((e) => identical(e, entry));
+    if (index < 0) return;
+    pendingEntries = [...pendingEntries]..removeAt(index);
+    notifyListeners();
+    await PendingQueue.deleteQueuedEntryFile(
+      entry,
+      stagingRoot: await _stagingRoot(),
+    );
   }
 
-  /// Hapus folder staging milik entri antrean (salinan di app-support).
-  /// Hanya path di bawah folder staging aplikasi yang disentuh; entri
-  /// non-staging (kirim langsung) tidak punya localPath staging.
-  Future<void> _deleteStagingDirs(List<DroppedEntry> entries) async {
-    final supportDir = await getApplicationSupportDirectory();
-    final stagingRoot = '${supportDir.path}/staging/';
-    final dirs = <String>{};
-    for (final entry in entries) {
-      final path = entry.localPath;
-      if (path != null && path.startsWith(stagingRoot)) {
-        dirs.add(File(path).parent.path);
-      }
-    }
-    for (final dir in dirs) {
-      try {
-        await Directory(dir).delete(recursive: true);
-      } catch (_) {
-        // Best-effort: file mungkin sudah terhapus; jangan gagalkan kirim.
-      }
-    }
+  /// Kosongkan seluruh antrean "Siap dikirim". Salinan staging
+  /// dihapus; file asli entri referensi tidak disentuh.
+  Future<void> clearPendingEntries() async {
+    if (pendingEntries.isEmpty) return;
+    final entries = pendingEntries;
+    pendingEntries = const [];
+    notifyListeners();
+    await PendingQueue.deleteQueuedEntryFiles(
+      entries,
+      stagingRoot: await _stagingRoot(),
+    );
   }
 
   Future<void> sendPendingToSelected() async {
     final peer = selectedPeer;
     if (peer == null || pendingEntries.isEmpty) return;
     final entries = pendingEntries;
+    final stagingRoot = await _stagingRoot();
+    try {
+      // Entri referensi membaca file asli saat Kirim: pastikan file
+      // itu masih ada dan sama dengan yang direview di antrean.
+      // Kalau hilang/berubah, gagal jujur dan antrean dibiarkan
+      // utuh supaya pengguna bisa menghapus/memasang ulang entri
+      // yang bermasalah — jangan diam-diam kirim isi lain.
+      await PendingQueue.validateReferences(
+        entries,
+        stagingRoot: stagingRoot,
+      );
+    } catch (error) {
+      _addLog('Kirim ke ${peer.name} gagal: '
+          '${userErrorMessage(error, action: 'mengirim')}');
+      notifyListeners();
+      return;
+    }
     pendingEntries = const [];
     notifyListeners();
     try {
       await sendEntries(peer, entries);
     } finally {
       // Sukses maupun gagal, salinan staging tidak boleh tertinggal
-      // (catatan Rio v0.1.1).
-      await _deleteStagingDirs(entries);
+      // (catatan Rio v0.1.1). File asli entri referensi tidak
+      // disentuh (guard prefix staging di PendingQueue).
+      await PendingQueue.deleteQueuedEntryFiles(
+        entries,
+        stagingRoot: stagingRoot,
+      );
     }
   }
 

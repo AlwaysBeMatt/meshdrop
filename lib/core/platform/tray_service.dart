@@ -109,9 +109,8 @@ class TrayService {
   }
 
   /// Tandai ada permintaan pairing masuk lewat tooltip tray
-  /// (Poin 3). Membawa jendela ke depan belum bisa: window_manager
-  /// belum terpasang di pubspec v0.2.5, jadi ini tanda yang jujur
-  /// sampai integrasi window selesai (Raphael/Rio).
+  /// (Poin 3); jendela dibawa ke depan lewat `window_manager`
+  /// oleh AppController (bringWindowToFront).
   void notifyPairingRequest(String deviceName) {
     _trayIcon?.setTooltip(
       'MeshDrop — $deviceName minta pairing, buka aplikasi',
